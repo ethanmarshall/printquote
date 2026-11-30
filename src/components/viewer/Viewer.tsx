@@ -1,5 +1,5 @@
-import { Canvas, useThree } from '@react-three/fiber';
-import { GizmoHelper, GizmoViewport, Html, OrbitControls } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { GizmoHelper, GizmoViewport, OrbitControls } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { MeshAnalysis, Vec3 } from '../../types';
@@ -84,42 +84,65 @@ function BuildPlate({ bv, exceeds, dark }: { bv: Vec3; exceeds: boolean; dark: b
   );
 }
 
+const DIM_OFFSET = 2;
+
+/** World positions and text of the X / Y / Z dimension labels. */
+function dimensionLabels(a: MeshAnalysis): { pos: THREE.Vector3; text: string }[] {
+  const { min, max, size } = a.bbox;
+  const o = DIM_OFFSET;
+  const mm = (v: number) => `${v.toFixed(1)} mm`;
+  return [
+    { pos: new THREE.Vector3((min.x + max.x) / 2, min.y - o - 3, 0), text: `X ${mm(size.x)}` },
+    { pos: new THREE.Vector3(max.x + o + 3, (min.y + max.y) / 2, 0), text: `Y ${mm(size.y)}` },
+    { pos: new THREE.Vector3(max.x + o + 3, min.y - o, (min.z + max.z) / 2), text: `Z ${mm(size.z)}` },
+  ];
+}
+
 function Dimensions({ a }: { a: MeshAnalysis }) {
   const { min, max, size } = a.bbox;
-  const line = (p: number[]) => {
+  const geom = useMemo(() => {
+    const o = DIM_OFFSET;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [min.x, min.y - o, 0, max.x, min.y - o, 0, max.x + o, min.y, 0, max.x + o, max.y, 0, max.x + o, min.y - o, min.z, max.x + o, min.y - o, max.z],
+        3,
+      ),
+    );
     return g;
-  };
-  const o = 2;
-  const label = (v: number) => `${v.toFixed(1)} mm`;
-  const tag = 'rounded bg-amber-400 text-slate-950 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap pointer-events-none';
+  }, [min.x, min.y, min.z, max.x, max.y, max.z]);
+  useEffect(() => () => geom.dispose(), [geom]);
   return (
     <group>
-      <lineSegments geometry={line([min.x, min.y - o, 0, max.x, min.y - o, 0])}>
+      <lineSegments geometry={geom}>
         <lineBasicMaterial color="#f59e0b" />
       </lineSegments>
-      <lineSegments geometry={line([max.x + o, min.y, 0, max.x + o, max.y, 0])}>
-        <lineBasicMaterial color="#f59e0b" />
-      </lineSegments>
-      <lineSegments geometry={line([max.x + o, min.y - o, min.z, max.x + o, min.y - o, max.z])}>
-        <lineBasicMaterial color="#f59e0b" />
-      </lineSegments>
-      <Html position={[(min.x + max.x) / 2, min.y - o - 3, 0]} center>
-        <div className={tag}>X {label(size.x)}</div>
-      </Html>
-      <Html position={[max.x + o + 3, (min.y + max.y) / 2, 0]} center>
-        <div className={tag}>Y {label(size.y)}</div>
-      </Html>
-      <Html position={[max.x + o + 3, min.y - o, (min.z + max.z) / 2]} center>
-        <div className={tag}>Z {label(size.z)}</div>
-      </Html>
       <mesh position={[a.centerOfMass.x, a.centerOfMass.y, a.centerOfMass.z]}>
         <sphereGeometry args={[Math.max(0.6, Math.max(size.x, size.y, size.z) * 0.015), 16, 16]} />
         <meshBasicMaterial color="#f59e0b" depthTest={false} transparent opacity={0.9} />
       </mesh>
     </group>
   );
+}
+
+/**
+ * Moves plain DOM labels (rendered outside the canvas) to the screen position of 3D points each
+ * frame. Cheaper than drei <Html>, which mounts a separate React root per label.
+ */
+function LabelProjector({ points, labels }: { points: THREE.Vector3[]; labels: React.RefObject<(HTMLDivElement | null)[]> }) {
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    points.forEach((p, i) => {
+      const el = labels.current[i];
+      if (!el) return;
+      v.copy(p).project(camera);
+      const visible = v.z < 1;
+      el.style.opacity = visible ? '1' : '0';
+      el.style.transform = `translate(-50%, -50%) translate(${((v.x + 1) / 2) * size.width}px, ${((1 - v.y) / 2) * size.height}px)`;
+    });
+  });
+  return null;
 }
 
 function CameraFit({
@@ -159,6 +182,8 @@ export function Viewer({ modelKey, positions, overhang, analysis, buildVolume, e
   const [showDims, setShowDims] = useState(true);
   const [fitNonce, setFitNonce] = useState(0);
   const controls = useRef<OrbitLike | null>(null);
+  const labelEls = useRef<(HTMLDivElement | null)[]>([]);
+  const labels = useMemo(() => (analysis && showDims ? dimensionLabels(analysis) : null), [analysis, showDims]);
   const s = analysis?.bbox.size;
   const fitKey = `${modelKey}|${s ? `${Math.round(s.x)}x${Math.round(s.y)}x${Math.round(s.z)}` : ''}|${fitNonce}`;
   const toggle = (on: boolean) =>
@@ -180,6 +205,7 @@ export function Viewer({ modelKey, positions, overhang, analysis, buildVolume, e
         <BuildPlate bv={buildVolume} exceeds={exceeds} dark={dark} />
         {positions && <PartMesh positions={positions} overhang={overhang} showOverhang={showOverhang} wireframe={wireframe} dark={dark} />}
         {positions && analysis && showDims && <Dimensions a={analysis} />}
+        {positions && labels && <LabelProjector points={labels.map((l) => l.pos)} labels={labelEls} />}
         <CameraFit analysis={analysis} bv={buildVolume} fitKey={fitKey} controls={controls} />
         <OrbitControls ref={controls as never} makeDefault enableDamping dampingFactor={0.12} />
         <GizmoHelper alignment="bottom-right" margin={[56, 56]}>
@@ -187,6 +213,21 @@ export function Viewer({ modelKey, positions, overhang, analysis, buildVolume, e
         </GizmoHelper>
       </Canvas>
 
+      {positions && labels && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+          {labels.map((l, i) => (
+            <div
+              key={l.text}
+              ref={(el) => {
+                labelEls.current[i] = el;
+              }}
+              className="absolute left-0 top-0 whitespace-nowrap rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold text-slate-950 opacity-0"
+            >
+              {l.text}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="absolute left-2 right-2 top-2 flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 rounded-lg bg-white/90 p-1 shadow-sm backdrop-blur dark:bg-slate-900/90">
         <button type="button" className={toggle(!wireframe)} onClick={() => setWireframe(false)} title="Shaded" aria-pressed={!wireframe}>
           <Icon name="cube" />

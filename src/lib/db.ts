@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { AppSettings, MachineProfile, MaterialProfile, QualityPreset, Quote, StoredModel, Technology } from '../types';
-import { defaultSettings, MACHINE_TEMPLATES, seedProfiles } from './defaults';
+import { defaultSettings, MACHINE_TEMPLATES, MATERIAL_TEMPLATES, seedProfiles } from './defaults';
 
 export class PrintQuoteDB extends Dexie {
   settings!: Table<AppSettings, string>;
@@ -62,9 +62,23 @@ export async function loadAll(database: PrintQuoteDB = db) {
     qualities = sortProfiles(qualities, (q) => -q.layerHeight); // coarse (Draft) to fine
     // Primary keys are random UUIDs, so never rely on storage order for defaults.
     const current: AppSettings = settings;
-    if (!machines.some((m) => m.id === current.defaultMachineId)) {
-      const preferred = machines.find((m) => m.name === MACHINE_TEMPLATES[0].name) ?? machines[0];
-      settings = { ...current, defaultMachineId: preferred?.id ?? '' };
+    const next = { ...current };
+    const dm = machines.find((m) => m.id === current.defaultMachineId) ?? machines.find((m) => m.name === MACHINE_TEMPLATES[0].name) ?? machines[0];
+    next.defaultMachineId = dm?.id ?? '';
+    if (dm && !materials.some((m) => m.id === current.defaultMaterialId && m.technology === dm.technology)) {
+      const ok = materials.filter((m) => m.technology === dm.technology);
+      next.defaultMaterialId = (ok.find((m) => m.name === MATERIAL_TEMPLATES[0].name) ?? ok[0])?.id ?? '';
+    }
+    if (dm && !qualities.some((q) => q.id === current.defaultQualityId && q.technology === dm.technology)) {
+      const ok = qualities.filter((q) => q.technology === dm.technology);
+      next.defaultQualityId = (ok.find((q) => q.name === 'Standard') ?? ok[0])?.id ?? '';
+    }
+    if (
+      next.defaultMachineId !== current.defaultMachineId ||
+      next.defaultMaterialId !== current.defaultMaterialId ||
+      next.defaultQualityId !== current.defaultQualityId
+    ) {
+      settings = next;
       await database.settings.put(settings);
     }
     return { settings, machines, materials, qualities };

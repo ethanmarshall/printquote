@@ -129,6 +129,7 @@ function pickCompatible<T extends { id: string; technology: Technology; name?: s
 }
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let initPromise: Promise<void> | null = null;
 
 export const useApp = create<AppStore>((set, get) => {
   const setRuntime = (modelId: string, patch: Partial<ModelRuntime>) =>
@@ -200,13 +201,19 @@ export const useApp = create<AppStore>((set, get) => {
     settingsTab: 'company',
     toasts: [],
 
-    async init() {
-      const data = await loadAll();
-      set({ ...data, ready: true });
-      // Resume the most recently edited draft so a reload never loses work.
-      const last = await db.quotes.orderBy('updatedAt').last();
-      if (last && last.status === 'draft') await get().loadQuote(last.id);
-      else startBlank();
+    init() {
+      // Idempotent: React StrictMode runs effects twice in development, and a second run must not
+      // reload the draft over a quote the user has already started editing.
+      initPromise ??= (async () => {
+        const data = await loadAll();
+        set({ ...data });
+        // Resume the most recently edited draft so a reload never loses work.
+        const last = await db.quotes.orderBy('updatedAt').last();
+        if (last && last.status === 'draft') await get().loadQuote(last.id);
+        else startBlank();
+        set({ ready: true });
+      })();
+      return initPromise;
     },
 
     setView(view, tab) {

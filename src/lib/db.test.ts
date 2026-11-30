@@ -12,6 +12,8 @@ describe('local database', () => {
       [...first.machines.map((m) => m.technology)].sort((a, b) => ['FDM', 'SLA', 'SLS'].indexOf(a) - ['FDM', 'SLA', 'SLS'].indexOf(b)),
     );
     expect(first.machines.find((m) => m.id === first.settings.defaultMachineId)?.name).toBe(MACHINE_TEMPLATES[0].name);
+    expect(first.materials.find((m) => m.id === first.settings.defaultMaterialId)?.name).toBe('PLA');
+    expect(first.qualities.find((q) => q.id === first.settings.defaultQualityId)?.name).toBe('Standard');
     expect(first.qualities.filter((q) => q.technology === 'FDM').map((q) => q.name)).toEqual(['Draft', 'Standard', 'Fine']);
     const second = await loadAll(db);
     expect(second.machines).toHaveLength(MACHINE_TEMPLATES.length);
