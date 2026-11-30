@@ -1,13 +1,11 @@
 import { useRef, useState } from 'react';
-import { useApp, type ImportItem } from '../../store/app';
+import { useApp } from '../../store/app';
+import { filesToItems } from '../../lib/files';
 import { ACCEPTED_EXTENSIONS } from '../../lib/geometry/parsers/types';
 import { downloadFile, driveAvailable, pickModelFiles } from '../../lib/drive/google';
-import { Button, cx } from '../common/ui';
+import { Button } from '../common/ui';
+import { cx } from '../common/cx';
 import { Icon } from '../common/Icon';
-
-export async function filesToItems(files: FileList | File[]): Promise<ImportItem[]> {
-  return Promise.all([...files].map(async (f) => ({ name: f.name, buffer: await f.arrayBuffer() })));
-}
 
 export function ImportPanel({ compact }: { compact?: boolean }) {
   const importFiles = useApp((s) => s.importFiles);

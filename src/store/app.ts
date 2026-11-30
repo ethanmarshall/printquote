@@ -1,15 +1,5 @@
 import { create } from 'zustand';
-import type {
-  AppSettings,
-  LengthUnit,
-  MachineProfile,
-  MaterialProfile,
-  QualityPreset,
-  Quote,
-  QuoteLine,
-  StoredModel,
-  Technology,
-} from '../types';
+import type { AppSettings, LengthUnit, MachineProfile, MaterialProfile, QualityPreset, Quote, QuoteLine, StoredModel, Technology } from '../types';
 import { db, loadAll } from '../lib/db';
 import { defaultSettings, uid, DEFAULT_TERMS } from '../lib/defaults';
 import { IDENTITY, UNIT_SCALE, flipWinding, quatFromAxisAngle, quatMultiply, quatNormalize, type Quat } from '../lib/geometry/math';
@@ -72,7 +62,7 @@ interface Actions {
   deleteProfile(kind: ProfileKind, id: string): Promise<void>;
   replaceAll(data: { settings: AppSettings; machines: MachineProfile[]; materials: MaterialProfile[]; qualities: QualityPreset[] }): Promise<void>;
   // quote
-  newQuote(): void;
+  newQuote(): Promise<void>;
   updateQuote(patch: Partial<Quote>): void;
   loadQuote(id: string): Promise<void>;
   duplicateQuote(id: string): Promise<void>;
@@ -120,7 +110,13 @@ function blankQuote(settings: AppSettings): Quote {
 }
 
 /** Pick a profile compatible with the technology, preferring the given id, then the default. */
-function pickCompatible<T extends { id: string; technology: Technology; name?: string }>(list: T[], tech: Technology, preferId: string, defaultId: string, preferName?: string): string {
+function pickCompatible<T extends { id: string; technology: Technology; name?: string }>(
+  list: T[],
+  tech: Technology,
+  preferId: string,
+  defaultId: string,
+  preferName?: string,
+): string {
   const ok = list.filter((x) => x.technology === tech);
   return (
     ok.find((x) => x.id === preferId)?.id ??
@@ -152,6 +148,9 @@ export const useApp = create<AppStore>((set, get) => {
     set((s) => ({ quote: fn(s.quote) }));
     schedulePersist();
   };
+
+  // The number is reserved when the quote is first saved, so empty drafts never burn numbers.
+  const startBlank = () => set({ quote: blankQuote(get().settings), quotePersisted: false, models: {}, runtime: {}, selectedLineId: null, view: 'quote' });
 
   const linesForModel = (modelId: string) => get().quote.lines.filter((l) => l.modelId === modelId);
 
@@ -207,7 +206,7 @@ export const useApp = create<AppStore>((set, get) => {
       // Resume the most recently edited draft so a reload never loses work.
       const last = await db.quotes.orderBy('updatedAt').last();
       if (last && last.status === 'draft') await get().loadQuote(last.id);
-      else get().newQuote();
+      else startBlank();
     },
 
     setView(view, tab) {
@@ -260,10 +259,10 @@ export const useApp = create<AppStore>((set, get) => {
       set({ settings: data.settings, machines: data.machines, materials: data.materials, qualities: data.qualities });
     },
 
-    newQuote() {
-      const quote = blankQuote(get().settings);
-      // The number is reserved when the quote is first saved, so empty drafts never burn numbers.
-      set({ quote, quotePersisted: false, models: {}, runtime: {}, selectedLineId: null, view: 'quote' });
+    async newQuote() {
+      // Save pending edits first; that may also reserve the current quote's number.
+      await get().persistNow();
+      startBlank();
     },
 
     updateQuote(patch) {
@@ -271,6 +270,7 @@ export const useApp = create<AppStore>((set, get) => {
     },
 
     async loadQuote(id) {
+      if (get().quote.id !== id) await get().persistNow();
       const q = await db.quotes.get(id);
       if (!q) return;
       const ids = [...new Set(q.lines.map((l) => l.modelId))];
@@ -288,6 +288,7 @@ export const useApp = create<AppStore>((set, get) => {
     },
 
     async duplicateQuote(id) {
+      await get().persistNow();
       const q = await db.quotes.get(id);
       if (!q) return;
       const s = get().settings;
@@ -308,8 +309,13 @@ export const useApp = create<AppStore>((set, get) => {
     },
 
     async deleteQuote(id) {
-      await db.quotes.delete(id);
-      if (get().quote.id === id) get().newQuote();
+      if (get().quote.id === id) {
+        // Drop pending autosave so the deleted quote is not written back.
+        if (persistTimer) clearTimeout(persistTimer);
+        persistTimer = null;
+        await db.quotes.delete(id);
+        startBlank();
+      } else await db.quotes.delete(id);
     },
 
     async persistNow() {
@@ -408,10 +414,8 @@ export const useApp = create<AppStore>((set, get) => {
       if (get().selectedLineId === id) set({ selectedLineId: get().quote.lines[0]?.id ?? null });
       if (line && !linesForModel(line.modelId).length) {
         set((s) => {
-          const models = { ...s.models };
-          const runtime = { ...s.runtime };
-          delete models[line.modelId];
-          delete runtime[line.modelId];
+          const { [line.modelId]: _model, ...models } = s.models;
+          const { [line.modelId]: _rt, ...runtime } = s.runtime;
           return { models, runtime };
         });
       }

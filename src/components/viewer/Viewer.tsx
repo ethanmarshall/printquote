@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { MeshAnalysis, Vec3 } from '../../types';
 import { Icon } from '../common/Icon';
-import { cx } from '../common/ui';
+import { cx } from '../common/cx';
 
 export interface ViewerProps {
   modelKey: string;
@@ -16,9 +16,24 @@ export interface ViewerProps {
   dark: boolean;
 }
 
-type OrbitLike = { target: THREE.Vector3; update: () => void };
+interface OrbitLike {
+  target: THREE.Vector3;
+  update: () => void;
+}
 
-function PartMesh({ positions, overhang, showOverhang, wireframe, dark }: { positions: Float32Array; overhang: Uint8Array | null; showOverhang: boolean; wireframe: boolean; dark: boolean }) {
+function PartMesh({
+  positions,
+  overhang,
+  showOverhang,
+  wireframe,
+  dark,
+}: {
+  positions: Float32Array;
+  overhang: Uint8Array | null;
+  showOverhang: boolean;
+  wireframe: boolean;
+  dark: boolean;
+}) {
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -107,13 +122,24 @@ function Dimensions({ a }: { a: MeshAnalysis }) {
   );
 }
 
-function CameraFit({ analysis, bv, fitKey, controls }: { analysis: MeshAnalysis | null; bv: Vec3; fitKey: string; controls: React.RefObject<OrbitLike | null> }) {
-  const { camera } = useThree();
+function CameraFit({
+  analysis,
+  bv,
+  fitKey,
+  controls,
+}: {
+  analysis: MeshAnalysis | null;
+  bv: Vec3;
+  fitKey: string;
+  controls: React.RefObject<OrbitLike | null>;
+}) {
+  const getState = useThree((s) => s.get);
   useEffect(() => {
+    const camera = getState().camera as THREE.PerspectiveCamera;
     const size = analysis?.bbox.size ?? { x: bv.x / 2, y: bv.y / 2, z: bv.z / 4 };
     const center = new THREE.Vector3(0, 0, size.z / 2);
     const r = Math.max(20, Math.hypot(size.x, size.y, size.z) / 2);
-    const d = r / Math.sin(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360) * 1.15;
+    const d = (r / Math.sin((camera.fov * Math.PI) / 360)) * 1.15;
     camera.position.set(center.x + d * 0.55, center.y - d * 0.7, center.z + d * 0.45);
     camera.near = Math.max(0.1, d / 1000);
     camera.far = d * 20 + Math.max(bv.x, bv.y, bv.z) * 4;
@@ -135,11 +161,18 @@ export function Viewer({ modelKey, positions, overhang, analysis, buildVolume, e
   const controls = useRef<OrbitLike | null>(null);
   const s = analysis?.bbox.size;
   const fitKey = `${modelKey}|${s ? `${Math.round(s.x)}x${Math.round(s.y)}x${Math.round(s.z)}` : ''}|${fitNonce}`;
-  const toggle = (on: boolean) => cx('rounded-md p-1.5 transition', on ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700');
+  const toggle = (on: boolean) =>
+    cx('rounded-md p-1.5 transition', on ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700');
 
   return (
     <div className="relative h-full min-h-[320px] w-full overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-slate-100 to-slate-200 dark:border-slate-800 dark:from-slate-900 dark:to-slate-950">
-      <Canvas shadows dpr={[1, 2]} camera={{ fov: 35, up: [0, 0, 1], position: [200, -250, 180] }} gl={{ preserveDrawingBuffer: true }} aria-label="3D model viewer">
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ fov: 35, up: [0, 0, 1], position: [200, -250, 180] }}
+        gl={{ preserveDrawingBuffer: true }}
+        aria-label="3D model viewer"
+      >
         <ambientLight intensity={0.55} />
         <hemisphereLight args={['#ffffff', '#64748b', 0.6]} />
         <directionalLight position={[150, -200, 300]} intensity={1.4} castShadow />
@@ -162,7 +195,13 @@ export function Viewer({ modelKey, positions, overhang, analysis, buildVolume, e
           <Icon name="grid" />
         </button>
         <span className="mx-0.5 h-5 w-px bg-slate-300 dark:bg-slate-700" />
-        <button type="button" className={toggle(showOverhang)} onClick={() => setShowOverhang((v) => !v)} title="Highlight overhangs that need support" aria-pressed={showOverhang}>
+        <button
+          type="button"
+          className={toggle(showOverhang)}
+          onClick={() => setShowOverhang((v) => !v)}
+          title="Highlight overhangs that need support"
+          aria-pressed={showOverhang}
+        >
           <Icon name="alert" />
         </button>
         <button type="button" className={toggle(showDims)} onClick={() => setShowDims((v) => !v)} title="Dimensions and center of mass" aria-pressed={showDims}>
@@ -175,7 +214,8 @@ export function Viewer({ modelKey, positions, overhang, analysis, buildVolume, e
       </div>
       {exceeds && (
         <div className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-lg bg-red-600/95 px-3 py-2 text-xs font-medium text-white shadow sm:right-auto">
-          <Icon name="alert" /> Part exceeds the machine build volume ({buildVolume.x} x {buildVolume.y} x {buildVolume.z} mm). Rotate it, scale the unit, or choose a larger machine.
+          <Icon name="alert" /> Part exceeds the machine build volume ({buildVolume.x} x {buildVolume.y} x {buildVolume.z} mm). Rotate it, scale the unit, or
+          choose a larger machine.
         </div>
       )}
       {!positions && (

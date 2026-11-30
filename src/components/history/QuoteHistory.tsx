@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { db } from '../../lib/db';
+import { confirmAction } from '../../lib/platform';
 import { formatMoney } from '../../lib/pricing/engine';
 import { useApp } from '../../store/app';
 import type { Quote } from '../../types';
@@ -36,7 +37,13 @@ export function QuoteHistory() {
         <h1 className="mr-auto text-xl font-bold">Quotes</h1>
         <div className="relative">
           <Icon name="search" className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-          <input className="input w-64 pl-8" placeholder="Search number, customer, part..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search quotes" />
+          <input
+            className="input w-64 pl-8"
+            placeholder="Search number, customer, part..."
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Search quotes"
+          />
         </div>
         <Select
           aria-label="Filter by status"
@@ -78,7 +85,10 @@ export function QuoteHistory() {
                   {x.id === currentId && <span className="ml-2 text-xs text-brand-600">open</span>}
                 </td>
                 <td className="px-4 py-2">{[x.customer.name, x.customer.company].filter(Boolean).join(', ') || <span className="text-slate-400">-</span>}</td>
-                <td className="max-w-[220px] truncate px-4 py-2 text-slate-600 dark:text-slate-400" title={x.lines.map((l) => `${l.quantity} x ${l.name}`).join(', ')}>
+                <td
+                  className="max-w-[220px] truncate px-4 py-2 text-slate-600 dark:text-slate-400"
+                  title={x.lines.map((l) => `${l.quantity} x ${l.name}`).join(', ')}
+                >
                   {x.lines.length ? x.lines.map((l) => `${l.quantity}x ${l.name}`).join(', ') : '-'}
                 </td>
                 <td className="px-4 py-2 text-slate-600 dark:text-slate-400">{new Date(x.updatedAt).toLocaleDateString(locale)}</td>
@@ -97,8 +107,8 @@ export function QuoteHistory() {
                       variant="ghost"
                       icon="trash"
                       aria-label={`Delete ${x.number}`}
-                      onClick={() => {
-                        if (confirm(`Delete quote ${x.number}? This cannot be undone.`)) void del(x.id);
+                      onClick={async () => {
+                        if (await confirmAction(`Delete quote ${x.number}? This cannot be undone.`)) await del(x.id);
                       }}
                     />
                   </div>

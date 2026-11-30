@@ -5,8 +5,9 @@ import type { InfillPattern, MachineProfile, MaterialProfile, QualityPreset, Tec
 import { MACHINE_TEMPLATES, MATERIAL_TEMPLATES, QUALITY_TEMPLATES, TECH_LABEL, uid } from '../../lib/defaults';
 import { machineHourlyRate, materialPricePerGram } from '../../lib/pricing/engine';
 import { INFILL_PATTERNS } from '../../lib/geometry/estimate';
-import { isTauri, pickExecutable } from '../../lib/platform';
-import { Badge, Button, Field, NumberInput, Select, TextInput, Toggle, cx } from '../common/ui';
+import { confirmAction, isTauri, pickExecutable } from '../../lib/platform';
+import { Badge, Button, Field, NumberInput, Select, TextInput, Toggle } from '../common/ui';
+import { cx } from '../common/cx';
 
 const TECHS: { value: Technology; label: string }[] = (['FDM', 'SLA', 'SLS'] as Technology[]).map((t) => ({ value: t, label: TECH_LABEL[t] }));
 
@@ -22,7 +23,23 @@ function Group({ title, children, note }: { title: string; children: ReactNode; 
     </fieldset>
   );
 }
-const Num = ({ label, value, onChange, suffix, hint, min = 0, max }: { label: string; value: number; onChange: (v: number) => void; suffix?: string; hint?: string; min?: number; max?: number }) => (
+const Num = ({
+  label,
+  value,
+  onChange,
+  suffix,
+  hint,
+  min = 0,
+  max,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  suffix?: string;
+  hint?: string;
+  min?: number;
+  max?: number;
+}) => (
   <Field label={label} hint={hint}>
     {(id) => <NumberInput id={id} value={value} min={min} max={max} suffix={suffix} onChange={onChange} />}
   </Field>
@@ -62,7 +79,10 @@ function ListLayout<T extends { id: string; name: string; technology: Technology
               <button
                 type="button"
                 onClick={() => setSelected(i.id)}
-                className={cx('w-full rounded-md px-3 py-2 text-left text-sm transition', current?.id === i.id ? 'bg-brand-600 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800')}
+                className={cx(
+                  'w-full rounded-md px-3 py-2 text-left text-sm transition',
+                  current?.id === i.id ? 'bg-brand-600 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800',
+                )}
               >
                 <span className="block truncate font-medium">{i.name}</span>
                 <span className={cx('text-[11px]', current?.id === i.id ? 'text-white/80' : 'text-slate-500')}>{describe(i)}</span>
@@ -96,7 +116,7 @@ function ListLayout<T extends { id: string; name: string; technology: Technology
             >
               Duplicate
             </Button>
-            <Button variant="danger" icon="trash" onClick={() => confirm(`Delete "${current.name}"?`) && void del(kind, current.id)}>
+            <Button variant="danger" icon="trash" onClick={async () => (await confirmAction(`Delete "${current.name}"?`)) && (await del(kind, current.id))}>
               Delete
             </Button>
           </div>
@@ -126,11 +146,28 @@ export function MachinesEditor() {
               <Num label="Depth Y" suffix="mm" value={m.buildVolume.y} onChange={(y) => set({ buildVolume: { ...m.buildVolume, y } })} />
               <Num label="Height Z" suffix="mm" value={m.buildVolume.z} onChange={(z) => set({ buildVolume: { ...m.buildVolume, z } })} />
               <Num label="Average power" suffix="W" value={m.powerW} onChange={(powerW) => set({ powerW })} hint="Measured with a plug meter if you can" />
-              <Num label="Consumables" suffix="/h" value={m.consumablesPerHour} onChange={(consumablesPerHour) => set({ consumablesPerHour })} hint="Nozzles, plates, glue, FEP, screens" />
+              <Num
+                label="Consumables"
+                suffix="/h"
+                value={m.consumablesPerHour}
+                onChange={(consumablesPerHour) => set({ consumablesPerHour })}
+                hint="Nozzles, plates, glue, FEP, screens"
+              />
             </Grid>
           </Group>
-          <Group title="Machine rate" note={<>Current rate: <b>{money(machineHourlyRate(m))} per hour</b></>}>
-            <Toggle checked={m.rateMode === 'manual'} onChange={(on) => set({ rateMode: on ? 'manual' : 'calculated' })} label="Enter the hourly rate manually" />
+          <Group
+            title="Machine rate"
+            note={
+              <>
+                Current rate: <b>{money(machineHourlyRate(m))} per hour</b>
+              </>
+            }
+          >
+            <Toggle
+              checked={m.rateMode === 'manual'}
+              onChange={(on) => set({ rateMode: on ? 'manual' : 'calculated' })}
+              label="Enter the hourly rate manually"
+            />
             {m.rateMode === 'manual' ? (
               <Grid>
                 <Num label="Hourly rate" suffix="/h" value={m.manualRate} onChange={(manualRate) => set({ manualRate })} />
@@ -140,7 +177,15 @@ export function MachinesEditor() {
                 <Num label="Purchase price" value={m.purchasePrice} onChange={(purchasePrice) => set({ purchasePrice })} />
                 <Num label="Lifespan" suffix="years" min={0.1} value={m.lifespanYears} onChange={(lifespanYears) => set({ lifespanYears })} />
                 <Num label="Maintenance" suffix="/year" value={m.maintenancePerYear} onChange={(maintenancePerYear) => set({ maintenancePerYear })} />
-                <Num label="Utilization" suffix="%" min={0.1} max={100} value={m.utilizationPct} onChange={(utilizationPct) => set({ utilizationPct })} hint="Share of the year it is printing" />
+                <Num
+                  label="Utilization"
+                  suffix="%"
+                  min={0.1}
+                  max={100}
+                  value={m.utilizationPct}
+                  onChange={(utilizationPct) => set({ utilizationPct })}
+                  hint="Share of the year it is printing"
+                />
               </Grid>
             )}
           </Group>
@@ -172,8 +217,19 @@ export function MachinesEditor() {
                 <Num label="Bottom layers" value={m.bottomLayers} onChange={(bottomLayers) => set({ bottomLayers })} />
                 <Num label="Bottom exposure" suffix="s" value={m.bottomExposureSec} onChange={(bottomExposureSec) => set({ bottomExposureSec })} />
                 <Num label="Lift and retract" suffix="s" value={m.liftSec} onChange={(liftSec) => set({ liftSec })} />
-                <Num label="Wash and cure cost" hint="Per build: IPA, gloves, cure station" value={m.washCureCost} onChange={(washCureCost) => set({ washCureCost })} />
-                <Num label="Wash and cure time" suffix="min" value={m.washCureMinutes} onChange={(washCureMinutes) => set({ washCureMinutes })} hint="Lead time only" />
+                <Num
+                  label="Wash and cure cost"
+                  hint="Per build: IPA, gloves, cure station"
+                  value={m.washCureCost}
+                  onChange={(washCureCost) => set({ washCureCost })}
+                />
+                <Num
+                  label="Wash and cure time"
+                  suffix="min"
+                  value={m.washCureMinutes}
+                  onChange={(washCureMinutes) => set({ washCureMinutes })}
+                  hint="Lead time only"
+                />
               </Grid>
             </Group>
           )}
@@ -190,7 +246,11 @@ export function MachinesEditor() {
           {m.technology === 'FDM' && (
             <Group
               title="Slicer CLI (desktop app)"
-              note={isTauri() ? 'Point to PrusaSlicer or OrcaSlicer to replace the estimate with exact time and filament. Falls back to the estimate if it fails.' : 'Available in the desktop app. In the browser the estimate is always used.'}
+              note={
+                isTauri()
+                  ? 'Point to PrusaSlicer or OrcaSlicer to replace the estimate with exact time and filament. Falls back to the estimate if it fails.'
+                  : 'Available in the desktop app. In the browser the estimate is always used.'
+              }
             >
               <Grid>
                 <Field label="Slicer">
@@ -213,14 +273,37 @@ export function MachinesEditor() {
                   <Field label="Executable path">
                     {(id) => (
                       <div className="flex gap-2">
-                        <TextInput id={id} value={m.slicerPath} onChange={(slicerPath) => set({ slicerPath })} placeholder={m.slicerKind === 'prusaslicer' ? '/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer' : 'C:\\Program Files\\OrcaSlicer\\orca-slicer.exe'} />
+                        <TextInput
+                          id={id}
+                          value={m.slicerPath}
+                          onChange={(slicerPath) => set({ slicerPath })}
+                          placeholder={
+                            m.slicerKind === 'prusaslicer'
+                              ? '/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer'
+                              : 'C:\\Program Files\\OrcaSlicer\\orca-slicer.exe'
+                          }
+                        />
                         {isTauri() && (
-                          <Button onClick={async () => { const p = await pickExecutable(); if (p) set({ slicerPath: p }); }}>Browse</Button>
+                          <Button
+                            onClick={async () => {
+                              const p = await pickExecutable();
+                              if (p) set({ slicerPath: p });
+                            }}
+                          >
+                            Browse
+                          </Button>
                         )}
                       </div>
                     )}
                   </Field>
-                  <Field label="Config file" hint={m.slicerKind === 'prusaslicer' ? 'Exported config .ini (File, Export Config)' : 'Semicolon-separated: machine.json;process.json;filament.json'}>
+                  <Field
+                    label="Config file"
+                    hint={
+                      m.slicerKind === 'prusaslicer'
+                        ? 'Exported config .ini (File, Export Config)'
+                        : 'Semicolon-separated: machine.json;process.json;filament.json'
+                    }
+                  >
                     {(id) => <TextInput id={id} value={m.slicerConfigPath} onChange={(slicerConfigPath) => set({ slicerConfigPath })} />}
                   </Field>
                 </div>
@@ -243,7 +326,14 @@ export function MaterialsEditor() {
       templates={MATERIAL_TEMPLATES}
       describe={(m) => `${m.technology} · ${money(materialPricePerGram(m) * 1000)}/kg`}
       render={(m, set) => (
-        <Group title="Cost and properties" note={<>Effective price: <b>{money(materialPricePerGram(m) * 1000)} per kg</b>, {money(materialPricePerGram(m))} per gram.</>}>
+        <Group
+          title="Cost and properties"
+          note={
+            <>
+              Effective price: <b>{money(materialPricePerGram(m) * 1000)} per kg</b>, {money(materialPricePerGram(m))} per gram.
+            </>
+          }
+        >
           <Grid>
             <Field label="Priced per">
               {(id) => (
@@ -260,10 +350,28 @@ export function MaterialsEditor() {
               )}
             </Field>
             <Num label="Price" value={m.price} onChange={(price) => set({ price })} />
-            {m.priceUnit === 'spool' && <Num label="Spool net weight" suffix="g" min={1} value={m.spoolWeightG} onChange={(spoolWeightG) => set({ spoolWeightG })} />}
+            {m.priceUnit === 'spool' && (
+              <Num label="Spool net weight" suffix="g" min={1} value={m.spoolWeightG} onChange={(spoolWeightG) => set({ spoolWeightG })} />
+            )}
             <Num label="Density" suffix="g/cm³" min={0.1} value={m.density} onChange={(density) => set({ density })} />
-            <Num label="Waste factor" suffix="%" value={m.wastePct} onChange={(wastePct) => set({ wastePct })} hint={m.technology === 'SLS' ? 'Include powder refresh' : 'Purge, priming, failed starts'} />
-            <Field label="Color">{(id) => <input id={id} type="color" className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-700" value={m.color} onChange={(e) => set({ color: e.target.value })} />}</Field>
+            <Num
+              label="Waste factor"
+              suffix="%"
+              value={m.wastePct}
+              onChange={(wastePct) => set({ wastePct })}
+              hint={m.technology === 'SLS' ? 'Include powder refresh' : 'Purge, priming, failed starts'}
+            />
+            <Field label="Color">
+              {(id) => (
+                <input
+                  id={id}
+                  type="color"
+                  className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-700"
+                  value={m.color}
+                  onChange={(e) => set({ color: e.target.value })}
+                />
+              )}
+            </Field>
           </Grid>
         </Group>
       )}
@@ -296,16 +404,25 @@ export function QualitiesEditor() {
                       id={id}
                       value={q.infillPattern}
                       onChange={(infillPattern) => set({ infillPattern })}
-                      options={(Object.keys(INFILL_PATTERNS) as InfillPattern[]).map((p) => ({ value: p, label: `${INFILL_PATTERNS[p].label} (time x${INFILL_PATTERNS[p].time})` }))}
+                      options={(Object.keys(INFILL_PATTERNS) as InfillPattern[]).map((p) => ({
+                        value: p,
+                        label: `${INFILL_PATTERNS[p].label} (time x${INFILL_PATTERNS[p].time})`,
+                      }))}
                     />
                   )}
                 </Field>
                 <Num label="Speed factor" min={0.1} max={3} value={q.speedFactor} onChange={(speedFactor) => set({ speedFactor })} hint="1 = machine speeds" />
               </>
             )}
-            {q.technology !== 'SLS' && <Num label="Support density" suffix="%" max={100} value={q.supportDensityPct} onChange={(supportDensityPct) => set({ supportDensityPct })} />}
+            {q.technology !== 'SLS' && (
+              <Num label="Support density" suffix="%" max={100} value={q.supportDensityPct} onChange={(supportDensityPct) => set({ supportDensityPct })} />
+            )}
           </Grid>
-          {q.technology !== 'SLS' ? <Toggle checked={q.supports} onChange={(supports) => set({ supports })} label="Generate supports by default" /> : <Badge>SLS needs no supports</Badge>}
+          {q.technology !== 'SLS' ? (
+            <Toggle checked={q.supports} onChange={(supports) => set({ supports })} label="Generate supports by default" />
+          ) : (
+            <Badge>SLS needs no supports</Badge>
+          )}
         </Group>
       )}
     />

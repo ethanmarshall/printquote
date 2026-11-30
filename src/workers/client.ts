@@ -1,7 +1,15 @@
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
-type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void; onProgress?: (f: number, label?: string) => void };
-type Job = { req: WorkerRequest; transfer: Transferable[]; pending: Pending };
+interface Pending {
+  resolve: (r: WorkerResponse) => void;
+  reject: (e: Error) => void;
+  onProgress?: (f: number, label?: string) => void;
+}
+interface Job {
+  req: WorkerRequest;
+  transfer: Transferable[];
+  pending: Pending;
+}
 
 // Distributive Omit so each request variant keeps its own fields.
 type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;

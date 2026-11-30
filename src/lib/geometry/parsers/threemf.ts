@@ -17,11 +17,20 @@ function parseTransform(s: string | undefined): Mat {
 
 // 3MF uses row vectors: p' = p * M
 function mul(a: Mat, b: Mat): Mat {
-  const A = [[a[0], a[1], a[2]], [a[3], a[4], a[5]], [a[6], a[7], a[8]], [a[9], a[10], a[11]]];
-  const B = [[b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]], [b[9], b[10], b[11]]];
+  const A = [
+    [a[0], a[1], a[2]],
+    [a[3], a[4], a[5]],
+    [a[6], a[7], a[8]],
+    [a[9], a[10], a[11]],
+  ];
+  const B = [
+    [b[0], b[1], b[2]],
+    [b[3], b[4], b[5]],
+    [b[6], b[7], b[8]],
+    [b[9], b[10], b[11]],
+  ];
   const r: number[] = [];
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 3; j++) r.push(A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j] + (i === 3 ? B[3][j] : 0));
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) r.push(A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j] + (i === 3 ? B[3][j] : 0));
   return r;
 }
 
@@ -36,7 +45,12 @@ interface ObjDef {
   components: { objectId: string; transform: Mat; path?: string }[];
 }
 
-function parseModelXml(xml: string): { unit: LengthUnit | null; unitRaw: string; objects: Map<string, ObjDef>; items: { objectId: string; transform: Mat; path?: string }[] } {
+function parseModelXml(xml: string): {
+  unit: LengthUnit | null;
+  unitRaw: string;
+  objects: Map<string, ObjDef>;
+  items: { objectId: string; transform: Mat; path?: string }[];
+} {
   const modelTag = /<(?:\w+:)?model\b[^>]*>/.exec(xml)?.[0] ?? '';
   const unitRaw = attr(modelTag, 'unit') ?? 'millimeter';
   const unitMap: Record<string, LengthUnit> = { millimeter: 'mm', centimeter: 'cm', inch: 'in' };
@@ -96,9 +110,11 @@ export function parse3mf(buf: ArrayBuffer): ParsedMesh {
     if (!obj) return;
     if (obj.verts && obj.tris) {
       const V = obj.verts;
-      for (let i = 0; i < obj.tris.length; i++) {
-        const vi = obj.tris[i] * 3;
-        const x = V[vi], y = V[vi + 1], z = V[vi + 2];
+      for (const tri of obj.tris) {
+        const vi = tri * 3;
+        const x = V[vi],
+          y = V[vi + 1],
+          z = V[vi + 2];
         out.push(x * t[0] + y * t[3] + z * t[6] + t[9], x * t[1] + y * t[4] + z * t[7] + t[10], x * t[2] + y * t[5] + z * t[8] + t[11]);
       }
     }

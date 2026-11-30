@@ -1,7 +1,8 @@
 import { useApp } from '../../store/app';
 import { useMoney, useQuoteResult } from '../../hooks/useQuote';
 import { Icon } from '../common/Icon';
-import { Badge, Progress, cx } from '../common/ui';
+import { Badge, NumberInput, Progress } from '../common/ui';
+import { cx } from '../common/cx';
 import { formatHours } from '../../lib/geometry/estimate';
 
 export function PartsList() {
@@ -30,10 +31,17 @@ export function PartsList() {
             <div
               className={cx(
                 'group flex gap-3 rounded-lg border p-2 transition',
-                active ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-700/10' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900',
+                active
+                  ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-700/10'
+                  : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900',
               )}
             >
-              <button type="button" onClick={() => select(l.id)} className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-slate-100 dark:bg-slate-800" aria-label={`Select ${l.name}`}>
+              <button
+                type="button"
+                onClick={() => select(l.id)}
+                className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-slate-100 dark:bg-slate-800"
+                aria-label={`Select ${l.name}`}
+              >
                 {thumb ? <img src={thumb} alt="" className="h-full w-full object-contain" /> : <Icon name="cube" className="m-auto h-6 w-6 text-slate-400" />}
               </button>
               <div className="min-w-0 flex-1">
@@ -51,19 +59,24 @@ export function PartsList() {
                     {lr.material && <span>{lr.material.name}</span>}
                     {lr.estimate && <span>{formatHours(lr.estimate.timeHours)}/part</span>}
                     {lr.estimate?.source === 'slicer' && <Badge tone="blue">slicer</Badge>}
-                    {issues > 0 && <Badge tone="amber">{issues} issue{issues > 1 ? 's' : ''}</Badge>}
+                    {issues > 0 && (
+                      <Badge tone="amber">
+                        {issues} issue{issues > 1 ? 's' : ''}
+                      </Badge>
+                    )}
                     {lr.warnings.some((w) => w.includes('exceeds')) && <Badge tone="red">too big</Badge>}
                   </div>
                 )}
                 <div className="mt-1 flex items-center gap-2">
                   <label className="flex items-center gap-1 text-xs text-slate-500">
                     Qty
-                    <input
-                      type="number"
-                      min={1}
-                      className="input h-6 w-16 px-1.5 py-0 text-xs"
+                    <NumberInput
                       value={l.quantity}
-                      onChange={(e) => update(l.id, { quantity: Number(e.target.value) })}
+                      min={1}
+                      step={1}
+                      className="w-16"
+                      inputClassName="h-6 px-1.5 py-0 text-xs"
+                      onChange={(quantity) => update(l.id, { quantity })}
                       aria-label={`Quantity for ${l.name}`}
                     />
                   </label>
@@ -71,10 +84,22 @@ export function PartsList() {
                 </div>
               </div>
               <div className="flex flex-col gap-1 opacity-60 group-hover:opacity-100">
-                <button type="button" className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => duplicate(l.id)} title="Duplicate line" aria-label={`Duplicate ${l.name}`}>
+                <button
+                  type="button"
+                  className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  onClick={() => duplicate(l.id)}
+                  title="Duplicate line"
+                  aria-label={`Duplicate ${l.name}`}
+                >
                   <Icon name="copy" className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" className="rounded p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950" onClick={() => remove(l.id)} title="Remove line" aria-label={`Remove ${l.name}`}>
+                <button
+                  type="button"
+                  className="rounded p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                  onClick={() => remove(l.id)}
+                  title="Remove line"
+                  aria-label={`Remove ${l.name}`}
+                >
                   <Icon name="trash" className="h-3.5 w-3.5" />
                 </button>
               </div>

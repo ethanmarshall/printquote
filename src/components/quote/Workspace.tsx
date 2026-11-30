@@ -3,12 +3,14 @@ import { useApp } from '../../store/app';
 import { useMoney, useQuoteResult } from '../../hooks/useQuote';
 import { fitsBuildVolume } from '../../lib/pricing/quote';
 import { Viewer } from '../viewer/Viewer';
-import { ImportPanel, filesToItems } from './ImportPanel';
+import { ImportPanel } from './ImportPanel';
+import { filesToItems } from '../../lib/files';
 import { PartsList } from './PartsList';
 import { LineEditor } from './LineEditor';
 import { CostBreakdown } from './CostBreakdown';
 import { WhatIf } from './WhatIf';
-import { QuotePanel, TotalsTable, useQuoteExports } from './QuotePanel';
+import { QuotePanel, TotalsTable } from './QuotePanel';
+import { useQuoteExports } from '../../hooks/useQuoteExports';
 import { Button, Tabs } from '../common/ui';
 import { Icon } from '../common/Icon';
 
@@ -172,7 +174,7 @@ export function Workspace({ dark }: { dark: boolean }) {
           ) : tab === 'part' ? (
             <LineEditor lr={lr} />
           ) : (
-            <WhatIf lr={lr} />
+            <WhatIf key={lr.line.id} lr={lr} />
           )}
         </div>
       </aside>

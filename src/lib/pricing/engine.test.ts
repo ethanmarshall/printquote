@@ -38,7 +38,11 @@ describe('materialPricePerGram', () => {
 });
 
 describe('tiers, markup, margin, failure', () => {
-  const tiers = [{ minQty: 50, discountPct: 15 }, { minQty: 10, discountPct: 5 }, { minQty: 25, discountPct: 10 }];
+  const tiers = [
+    { minQty: 50, discountPct: 15 },
+    { minQty: 10, discountPct: 5 },
+    { minQty: 25, discountPct: 10 },
+  ];
   it('picks the highest tier reached, regardless of order', () => {
     expect(tierDiscountPct(tiers, 1)).toBe(0);
     expect(tierDiscountPct(tiers, 10)).toBe(5);
@@ -67,7 +71,16 @@ const fdmLine = (over: Partial<LineCostInput> = {}): LineCostInput => ({
 });
 
 describe('priceLine', () => {
-  const s = { ...pricing(), electricityRate: 0.2, laborRate: 30, failureRatePct: 0, setupMinutesPerLine: 6, markupPct: 100, mode: 'markup' as const, tiers: [] };
+  const s = {
+    ...pricing(),
+    electricityRate: 0.2,
+    laborRate: 30,
+    failureRatePct: 0,
+    setupMinutesPerLine: 6,
+    markupPct: 100,
+    mode: 'markup' as const,
+    tiers: [],
+  };
   it('itemizes every cost component', () => {
     const l = priceLine(fdmLine(), s);
     expect(l.perPart.material).toBeCloseTo(50 * 1.1 * 0.02); // 1.10
@@ -119,7 +132,22 @@ describe('priceLine', () => {
 });
 
 describe('priceQuote', () => {
-  const s = { ...pricing(), laborRate: 60, setupMinutesPerJob: 10, packagingPerJob: 2, markupPct: 50, mode: 'markup' as const, minOrderCharge: 0, shippingPerJob: 8, taxPct: 10, taxShipping: false, rushMultiplier: 1.5, failureRatePct: 0, setupMinutesPerLine: 0, tiers: [] };
+  const s = {
+    ...pricing(),
+    laborRate: 60,
+    setupMinutesPerJob: 10,
+    packagingPerJob: 2,
+    markupPct: 50,
+    mode: 'markup' as const,
+    minOrderCharge: 0,
+    shippingPerJob: 8,
+    taxPct: 10,
+    taxShipping: false,
+    rushMultiplier: 1.5,
+    failureRatePct: 0,
+    setupMinutesPerLine: 0,
+    tiers: [],
+  };
   const l = priceLine(fdmLine(), s);
   it('adds job setup and packaging with markup, shipping and tax', () => {
     const q = priceQuote([l], s, { rush: false, shippingOverride: null });

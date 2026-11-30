@@ -4,7 +4,7 @@ import type { LengthUnit, MeshAnalysis, MeshValidation, Vec3 } from '../../types
 import { computeBounds, placeOnBed, quatFromUnitVectors, transformPositions, type Quat } from './math';
 
 export type Progress = (fraction: number, label?: string) => void;
-const noop: Progress = () => {};
+const noop: Progress = () => undefined;
 
 const BED_EPS = 0.2; // mm: faces this close to the plate count as resting on it
 const HORIZONTAL_NZ = 0.5; // |nz| above this is treated as a top/bottom skin
@@ -21,20 +21,38 @@ interface TriStats {
 }
 
 function triangleStats(pos: Float32Array, minZ: number): TriStats {
-  let vol = 0, area = 0, side = 0, top = 0, bottom = 0, bed = 0, degenerate = 0;
-  let cx = 0, cy = 0, cz = 0;
+  let vol = 0,
+    area = 0,
+    side = 0,
+    top = 0,
+    bottom = 0,
+    bed = 0,
+    degenerate = 0;
+  let cx = 0,
+    cy = 0,
+    cz = 0;
   for (let i = 0; i < pos.length; i += 9) {
-    const ax = pos[i], ay = pos[i + 1], az = pos[i + 2];
-    const bx = pos[i + 3], by = pos[i + 4], bz = pos[i + 5];
-    const qx = pos[i + 6], qy = pos[i + 7], qz = pos[i + 8];
+    const ax = pos[i],
+      ay = pos[i + 1],
+      az = pos[i + 2];
+    const bx = pos[i + 3],
+      by = pos[i + 4],
+      bz = pos[i + 5];
+    const qx = pos[i + 6],
+      qy = pos[i + 7],
+      qz = pos[i + 8];
     // signed tetra volume against origin
     const v = (ax * (by * qz - bz * qy) - ay * (bx * qz - bz * qx) + az * (bx * qy - by * qx)) / 6;
     vol += v;
-    cx += v * (ax + bx + qx) / 4;
-    cy += v * (ay + by + qy) / 4;
-    cz += v * (az + bz + qz) / 4;
-    const ux = bx - ax, uy = by - ay, uz = bz - az;
-    const wx = qx - ax, wy = qy - ay, wz = qz - az;
+    cx += (v * (ax + bx + qx)) / 4;
+    cy += (v * (ay + by + qy)) / 4;
+    cz += (v * (az + bz + qz)) / 4;
+    const ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az;
+    const wx = qx - ax,
+      wy = qy - ay,
+      wz = qz - az;
     const nx = uy * wz - uz * wy;
     const ny = uz * wx - ux * wz;
     const nzr = ux * wy - uy * wx;
@@ -72,7 +90,9 @@ export function topologyCheck(pos: Float32Array) {
   const remap = new Int32Array(vertCount);
   const Q = 1e4;
   for (let v = 0; v < vertCount; v++) {
-    const x = Math.round(pos[v * 3] * Q), y = Math.round(pos[v * 3 + 1] * Q), z = Math.round(pos[v * 3 + 2] * Q);
+    const x = Math.round(pos[v * 3] * Q),
+      y = Math.round(pos[v * 3 + 1] * Q),
+      z = Math.round(pos[v * 3 + 2] * Q);
     let h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) & (cap - 1);
     for (;;) {
       const idx = table[h];
@@ -96,14 +116,17 @@ export function topologyCheck(pos: Float32Array) {
   const dirSum: number[] = [];
   let collapsed = 0;
   for (let t = 0; t < triCount; t++) {
-    const a = remap[t * 3], b = remap[t * 3 + 1], c = remap[t * 3 + 2];
+    const a = remap[t * 3],
+      b = remap[t * 3 + 1],
+      c = remap[t * 3 + 2];
     if (a === b || b === c || a === c) {
       collapsed++;
       continue;
     }
     const pairs = [a, b, b, c, c, a];
     for (let e = 0; e < 6; e += 2) {
-      const p = pairs[e], q = pairs[e + 1];
+      const p = pairs[e],
+        q = pairs[e + 1];
       const lo = p < q ? p : q;
       const hi = p < q ? q : p;
       const key = lo * uniqueCount + hi;
@@ -118,7 +141,9 @@ export function topologyCheck(pos: Float32Array) {
       dirSum[idx] += p < q ? 1 : -1;
     }
   }
-  let boundary = 0, nonManifold = 0, inconsistent = 0;
+  let boundary = 0,
+    nonManifold = 0,
+    inconsistent = 0;
   for (let i = 0; i < counts.length; i++) {
     const c = counts[i];
     if (c === 1) boundary++;
@@ -175,9 +200,15 @@ export function overhangMask(pos: Float32Array, overhangAngleDeg: number): Uint8
   for (let i = 2; i < pos.length; i += 3) if (pos[i] < minZ) minZ = pos[i];
   for (let t = 0; t < triCount; t++) {
     const i = t * 9;
-    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
-    const wx = pos[i + 6] - pos[i], wy = pos[i + 7] - pos[i + 1], wz = pos[i + 8] - pos[i + 2];
-    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nzr = ux * wy - uy * wx;
+    const ux = pos[i + 3] - pos[i],
+      uy = pos[i + 4] - pos[i + 1],
+      uz = pos[i + 5] - pos[i + 2];
+    const wx = pos[i + 6] - pos[i],
+      wy = pos[i + 7] - pos[i + 1],
+      wz = pos[i + 8] - pos[i + 2];
+    const nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nzr = ux * wy - uy * wx;
     const len = Math.hypot(nx, ny, nzr);
     if (len < 1e-12) continue;
     const nz = nzr / len;
@@ -207,50 +238,89 @@ export function estimateSupport(pos: Float32Array, overhangAngleDeg: number) {
   const buckets: number[][] = new Array(grid * grid);
   for (let t = 0; t < triCount; t++) {
     const i = t * 9;
-    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1];
-    const wx = pos[i + 6] - pos[i], wy = pos[i + 7] - pos[i + 1];
+    const ux = pos[i + 3] - pos[i],
+      uy = pos[i + 4] - pos[i + 1];
+    const wx = pos[i + 6] - pos[i],
+      wy = pos[i + 7] - pos[i + 1];
     const nzr = ux * wy - uy * wx;
     if (nzr <= 1e-12) continue; // only faces whose normal has a positive Z component
-    const x0 = Math.min(pos[i], pos[i + 3], pos[i + 6]), x1 = Math.max(pos[i], pos[i + 3], pos[i + 6]);
-    const y0 = Math.min(pos[i + 1], pos[i + 4], pos[i + 7]), y1 = Math.max(pos[i + 1], pos[i + 4], pos[i + 7]);
-    const gx0 = Math.max(0, Math.floor((x0 - b.min.x) / sx)), gx1 = Math.min(grid - 1, Math.floor((x1 - b.min.x) / sx));
-    const gy0 = Math.max(0, Math.floor((y0 - b.min.y) / sy)), gy1 = Math.min(grid - 1, Math.floor((y1 - b.min.y) / sy));
-    for (let gy = gy0; gy <= gy1; gy++)
-      for (let gx = gx0; gx <= gx1; gx++) (buckets[gy * grid + gx] ||= []).push(t);
+    const x0 = Math.min(pos[i], pos[i + 3], pos[i + 6]),
+      x1 = Math.max(pos[i], pos[i + 3], pos[i + 6]);
+    const y0 = Math.min(pos[i + 1], pos[i + 4], pos[i + 7]),
+      y1 = Math.max(pos[i + 1], pos[i + 4], pos[i + 7]);
+    const gx0 = Math.max(0, Math.floor((x0 - b.min.x) / sx)),
+      gx1 = Math.min(grid - 1, Math.floor((x1 - b.min.x) / sx));
+    const gy0 = Math.max(0, Math.floor((y0 - b.min.y) / sy)),
+      gy1 = Math.min(grid - 1, Math.floor((y1 - b.min.y) / sy));
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) (buckets[gy * grid + gx] ||= []).push(t);
   }
+  // Large faces are sampled on a sub-triangle grid (about 1 mm, at most 24 x 24) so a face
+  // that is partly resting on geometry below and partly overhanging is measured correctly.
+  const step = Math.max(0.5, Math.hypot(b.size.x, b.size.y, b.size.z) / 300);
   let overhangArea = 0;
   let supportVolume = 0;
   for (let t = 0; t < triCount; t++) {
     if (!mask[t]) continue;
     const i = t * 9;
-    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
-    const wx = pos[i + 6] - pos[i], wy = pos[i + 7] - pos[i + 1], wz = pos[i + 8] - pos[i + 2];
-    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nzr = ux * wy - uy * wx;
+    const ax = pos[i],
+      ay = pos[i + 1],
+      az = pos[i + 2];
+    const ux = pos[i + 3] - ax,
+      uy = pos[i + 4] - ay,
+      uz = pos[i + 5] - az;
+    const wx = pos[i + 6] - ax,
+      wy = pos[i + 7] - ay,
+      wz = pos[i + 8] - az;
+    const nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nzr = ux * wy - uy * wx;
     const area = Math.hypot(nx, ny, nzr) / 2;
     const projected = Math.abs(nzr) / 2;
-    overhangArea += area;
-    const cx = (pos[i] + pos[i + 3] + pos[i + 6]) / 3;
-    const cy = (pos[i + 1] + pos[i + 4] + pos[i + 7]) / 3;
-    const cz = (pos[i + 2] + pos[i + 5] + pos[i + 8]) / 3;
-    let hit = b.min.z;
-    const bucket = buckets[cellOf(cx, cy)];
-    if (bucket) {
-      for (const u of bucket) {
-        const j = u * 9;
-        const z = zAtXY(pos, j, cx, cy);
-        if (z !== null && z < cz - 0.01 && z > hit) hit = z;
+    const maxEdge = Math.max(Math.hypot(ux, uy, uz), Math.hypot(wx, wy, wz), Math.hypot(wx - ux, wy - uy, wz - uz));
+    const n = Math.min(24, Math.max(1, Math.ceil(maxEdge / step)));
+    const share = 1 / (n * n);
+    const sampleAt = (s1: number, s2: number) => {
+      const x = ax + ux * s1 + wx * s2;
+      const y = ay + uy * s1 + wy * s2;
+      const z = az + uz * s1 + wz * s2;
+      let hit = b.min.z;
+      const bucket = buckets[cellOf(x, y)];
+      if (bucket) {
+        for (const u of bucket) {
+          const zz = zAtXY(pos, u * 9, x, y);
+          // Upward faces at or just below the sample support it; coincident faces (touching
+          // shells, internal faces) count as supported.
+          if (zz !== null && zz <= z + 0.01 && zz > hit) hit = zz;
+        }
+      }
+      const h = Math.max(0, z - hit);
+      if (h > BED_EPS) {
+        supportVolume += projected * share * h;
+        overhangArea += area * share;
+      }
+    };
+    // n^2 equal-area sub-triangles: "upright" and "inverted" centroids in barycentric coordinates.
+    for (let a = 0; a < n; a++) {
+      for (let c = 0; c < n - a; c++) {
+        sampleAt((a + 1 / 3) / n, (c + 1 / 3) / n);
+        if (a + c < n - 1) sampleAt((a + 2 / 3) / n, (c + 2 / 3) / n);
       }
     }
-    supportVolume += projected * Math.max(0, cz - hit);
   }
   return { overhangArea, supportVolume, mask };
 }
 
 /** Z of triangle j at (x, y) if the point lies inside its XY projection. */
 function zAtXY(pos: Float32Array, j: number, x: number, y: number): number | null {
-  const x0 = pos[j], y0 = pos[j + 1], z0 = pos[j + 2];
-  const x1 = pos[j + 3], y1 = pos[j + 4], z1 = pos[j + 5];
-  const x2 = pos[j + 6], y2 = pos[j + 7], z2 = pos[j + 8];
+  const x0 = pos[j],
+    y0 = pos[j + 1],
+    z0 = pos[j + 2];
+  const x1 = pos[j + 3],
+    y1 = pos[j + 4],
+    z1 = pos[j + 5];
+  const x2 = pos[j + 6],
+    y2 = pos[j + 7],
+    z2 = pos[j + 8];
   const d = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
   if (Math.abs(d) < 1e-14) return null;
   const l0 = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / d;
@@ -292,9 +362,15 @@ export function analyzeMesh(pos: Float32Array, overhangAngleDeg: number, rawMaxD
 export function dominantNormals(pos: Float32Array, limit = 8): Vec3[] {
   const clusters = new Map<string, { a: number; x: number; y: number; z: number }>();
   for (let i = 0; i < pos.length; i += 9) {
-    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
-    const wx = pos[i + 6] - pos[i], wy = pos[i + 7] - pos[i + 1], wz = pos[i + 8] - pos[i + 2];
-    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const ux = pos[i + 3] - pos[i],
+      uy = pos[i + 4] - pos[i + 1],
+      uz = pos[i + 5] - pos[i + 2];
+    const wx = pos[i + 6] - pos[i],
+      wy = pos[i + 7] - pos[i + 1],
+      wz = pos[i + 8] - pos[i + 2];
+    const nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nz = ux * wy - uy * wx;
     const len = Math.hypot(nx, ny, nz);
     if (len < 1e-12) continue;
     const a = len / 2;
@@ -352,9 +428,10 @@ export function autoOrientRotation(
     const b = computeBounds(p);
     const sup = estimateSupport(p, overhangAngleDeg);
     const bed = triangleStats(p, 0).bedContactArea;
-    let score = sup.supportVolume * stride + 2 * sup.overhangArea * stride - 3 * bed * stride + 0.02 * b.size.z * b.size.x * b.size.y / 100;
+    let score = sup.supportVolume * stride + 2 * sup.overhangArea * stride - 3 * bed * stride + (0.02 * b.size.z * b.size.x * b.size.y) / 100;
     if (buildVolume) {
-      const fits = b.size.z <= buildVolume.z && ((b.size.x <= buildVolume.x && b.size.y <= buildVolume.y) || (b.size.y <= buildVolume.x && b.size.x <= buildVolume.y));
+      const fits =
+        b.size.z <= buildVolume.z && ((b.size.x <= buildVolume.x && b.size.y <= buildVolume.y) || (b.size.y <= buildVolume.x && b.size.x <= buildVolume.y));
       if (!fits) score += 1e12;
     }
     if (!best || score < best.score - 1e-6) best = { rotation: q, score, supportVolume: sup.supportVolume * stride };

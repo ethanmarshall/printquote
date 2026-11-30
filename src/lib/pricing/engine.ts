@@ -1,14 +1,7 @@
 // Pricing engine. Every function here is pure: inputs in, numbers out, no I/O and no
 // global state, so the whole engine is unit tested in engine.test.ts.
 
-import type {
-  MachineProfile,
-  MaterialProfile,
-  PricingSettings,
-  PrintEstimate,
-  QuantityTier,
-  Technology,
-} from '../../types';
+import type { MachineProfile, MaterialProfile, PricingSettings, PrintEstimate, QuantityTier, Technology } from '../../types';
 
 export const HOURS_PER_YEAR = 24 * 365;
 
@@ -16,12 +9,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const nz = (v: number) => (Number.isFinite(v) ? v : 0);
 
 /** Hourly machine cost: depreciation plus maintenance spread over productive hours, or a manual rate. */
-export function machineHourlyRate(m: Pick<
-  MachineProfile,
-  'rateMode' | 'manualRate' | 'purchasePrice' | 'lifespanYears' | 'maintenancePerYear' | 'utilizationPct'
->): number {
+export function machineHourlyRate(
+  m: Pick<MachineProfile, 'rateMode' | 'manualRate' | 'purchasePrice' | 'lifespanYears' | 'maintenancePerYear' | 'utilizationPct'>,
+): number {
   if (m.rateMode === 'manual') return Math.max(0, nz(m.manualRate));
-  const productiveHours = HOURS_PER_YEAR * clamp(nz(m.utilizationPct), 0.1, 100) / 100;
+  const productiveHours = (HOURS_PER_YEAR * clamp(nz(m.utilizationPct), 0.1, 100)) / 100;
   const depreciationPerYear = Math.max(0, nz(m.purchasePrice)) / Math.max(0.1, nz(m.lifespanYears));
   return (depreciationPerYear + Math.max(0, nz(m.maintenancePerYear))) / productiveHours;
 }
@@ -128,8 +120,7 @@ export const CATEGORY_LABELS: Record<keyof CostCategories, string> = {
   extras: 'Hardware & extras',
 };
 
-export const sumCategories = (c: CostCategories) =>
-  (Object.keys(c) as (keyof CostCategories)[]).reduce((a, k) => a + c[k], 0);
+export const sumCategories = (c: CostCategories) => (Object.keys(c) as (keyof CostCategories)[]).reduce((a, k) => a + c[k], 0);
 
 function addCategories(a: CostCategories, b: CostCategories): CostCategories {
   const out = { ...ZERO };

@@ -25,7 +25,7 @@ export async function parseModel(format: ModelFormat, buf: ArrayBuffer): Promise
   // Drop triangles with NaN/Infinity coordinates rather than poisoning every measurement.
   const p = parsed.positions;
   let bad = 0;
-  for (let i = 0; i < p.length; i++) if (!Number.isFinite(p[i])) bad++;
+  for (const v of p) if (!Number.isFinite(v)) bad++;
   if (bad) {
     const keep: number[] = [];
     for (let t = 0; t < p.length; t += 9) {

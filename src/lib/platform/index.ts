@@ -52,6 +52,13 @@ export async function pickExecutable(): Promise<string | null> {
   return typeof p === 'string' ? p : null;
 }
 
+/** Yes/no confirmation. Uses the native dialog on desktop, where webviews may ignore window.confirm. */
+export async function confirmAction(message: string): Promise<boolean> {
+  if (!isTauri()) return window.confirm(message);
+  const { confirm } = await import('@tauri-apps/plugin-dialog');
+  return confirm(message, { title: 'PrintQuote', kind: 'warning' });
+}
+
 export function readFileAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();

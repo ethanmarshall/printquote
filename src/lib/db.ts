@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
-import type { AppSettings, MachineProfile, MaterialProfile, QualityPreset, Quote, StoredModel } from '../types';
-import { defaultSettings, seedProfiles } from './defaults';
+import type { AppSettings, MachineProfile, MaterialProfile, QualityPreset, Quote, StoredModel, Technology } from '../types';
+import { defaultSettings, MACHINE_TEMPLATES, seedProfiles } from './defaults';
 
 export class PrintQuoteDB extends Dexie {
   settings!: Table<AppSettings, string>;
@@ -25,10 +25,18 @@ export class PrintQuoteDB extends Dexie {
 
 export const db = new PrintQuoteDB();
 
+const TECH_ORDER: Record<Technology, number> = { FDM: 0, SLA: 1, SLS: 2 };
+
+/** Stable display order: by technology, then by the given key. */
+export function sortProfiles<T extends { technology: Technology }>(list: T[], key: (x: T) => string | number): T[] {
+  const cmp = (x: string | number, y: string | number) => (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)));
+  return [...list].sort((a, b) => TECH_ORDER[a.technology] - TECH_ORDER[b.technology] || cmp(key(a), key(b)));
+}
+
 /** Load everything the app needs at start-up, seeding defaults on first run. */
 export async function loadAll(database: PrintQuoteDB = db) {
   return database.transaction('rw', [database.settings, database.machines, database.materials, database.qualities], async () => {
-    let settings = await database.settings.get('app');
+    let settings: AppSettings | undefined = await database.settings.get('app');
     let machines = await database.machines.toArray();
     let materials = await database.materials.toArray();
     let qualities = await database.qualities.toArray();
@@ -48,6 +56,16 @@ export async function loadAll(database: PrintQuoteDB = db) {
       await database.machines.bulkPut(machines);
       await database.materials.bulkPut(materials);
       await database.qualities.bulkPut(qualities);
+    }
+    machines = sortProfiles(machines, (m) => m.name);
+    materials = sortProfiles(materials, (m) => m.name);
+    qualities = sortProfiles(qualities, (q) => -q.layerHeight); // coarse (Draft) to fine
+    // Primary keys are random UUIDs, so never rely on storage order for defaults.
+    const current: AppSettings = settings;
+    if (!machines.some((m) => m.id === current.defaultMachineId)) {
+      const preferred = machines.find((m) => m.name === MACHINE_TEMPLATES[0].name) ?? machines[0];
+      settings = { ...current, defaultMachineId: preferred?.id ?? '' };
+      await database.settings.put(settings);
     }
     return { settings, machines, materials, qualities };
   });

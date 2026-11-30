@@ -5,7 +5,7 @@ import { Workspace } from './components/quote/Workspace';
 import { SetupWizard } from './components/wizard/SetupWizard';
 import { Toasts } from './components/common/Toasts';
 import { Icon } from './components/common/Icon';
-import { cx } from './components/common/ui';
+import { cx } from './components/common/cx';
 import { isTauri } from './lib/platform';
 
 const QuoteHistory = lazy(() => import('./components/history/QuoteHistory').then((m) => ({ default: m.QuoteHistory })));
@@ -77,10 +77,12 @@ export default function App() {
     const lq = (window as unknown as { launchQueue?: { setConsumer: (fn: (p: { files: FileSystemFileHandle[] }) => void) => void } }).launchQueue;
     lq?.setConsumer(async (params) => {
       if (!params.files?.length) return;
-      const items = await Promise.all(params.files.map(async (h) => {
-        const f = await h.getFile();
-        return { name: f.name, buffer: await f.arrayBuffer() };
-      }));
+      const items = await Promise.all(
+        params.files.map(async (h) => {
+          const f = await h.getFile();
+          return { name: f.name, buffer: await f.arrayBuffer() };
+        }),
+      );
       setView('quote');
       await importFiles(items);
     });
@@ -104,7 +106,10 @@ export default function App() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
+      >
         Skip to content
       </a>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-3 backdrop-blur sm:px-4 dark:border-slate-800 dark:bg-slate-950/90">
@@ -127,7 +132,9 @@ export default function App() {
               aria-current={view === n.id ? 'page' : undefined}
               className={cx(
                 'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition',
-                view === n.id ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                view === n.id
+                  ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
               )}
             >
               <Icon name={n.icon} />

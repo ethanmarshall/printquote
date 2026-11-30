@@ -1,9 +1,7 @@
 import type { AppSettings, MachineProfile, MaterialProfile, QualityPreset, Technology } from '../types';
 
 export const uid = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const baseMachine: Omit<MachineProfile, 'id' | 'name' | 'technology' | 'buildVolume'> = {
   powerW: 120,
@@ -112,15 +110,132 @@ export const MATERIAL_TEMPLATES: Omit<MaterialProfile, 'id'>[] = [
 ];
 
 export const QUALITY_TEMPLATES: Omit<QualityPreset, 'id'>[] = [
-  { name: 'Draft', technology: 'FDM', layerHeight: 0.28, lineWidth: 0.45, perimeters: 2, topLayers: 3, bottomLayers: 3, infillPct: 10, infillPattern: 'grid', speedFactor: 1, supports: true, supportDensityPct: 12 },
-  { name: 'Standard', technology: 'FDM', layerHeight: 0.2, lineWidth: 0.42, perimeters: 3, topLayers: 5, bottomLayers: 4, infillPct: 15, infillPattern: 'gyroid', speedFactor: 1, supports: true, supportDensityPct: 15 },
-  { name: 'Fine', technology: 'FDM', layerHeight: 0.12, lineWidth: 0.4, perimeters: 3, topLayers: 7, bottomLayers: 5, infillPct: 20, infillPattern: 'gyroid', speedFactor: 0.8, supports: true, supportDensityPct: 15 },
-  { name: 'Draft', technology: 'SLA', layerHeight: 0.1, lineWidth: 0, perimeters: 0, topLayers: 0, bottomLayers: 0, infillPct: 100, infillPattern: 'grid', speedFactor: 1, supports: true, supportDensityPct: 6 },
-  { name: 'Standard', technology: 'SLA', layerHeight: 0.05, lineWidth: 0, perimeters: 0, topLayers: 0, bottomLayers: 0, infillPct: 100, infillPattern: 'grid', speedFactor: 1, supports: true, supportDensityPct: 8 },
-  { name: 'Fine', technology: 'SLA', layerHeight: 0.025, lineWidth: 0, perimeters: 0, topLayers: 0, bottomLayers: 0, infillPct: 100, infillPattern: 'grid', speedFactor: 1, supports: true, supportDensityPct: 8 },
-  { name: 'Draft', technology: 'SLS', layerHeight: 0.15, lineWidth: 0, perimeters: 0, topLayers: 0, bottomLayers: 0, infillPct: 100, infillPattern: 'grid', speedFactor: 1, supports: false, supportDensityPct: 0 },
-  { name: 'Standard', technology: 'SLS', layerHeight: 0.11, lineWidth: 0, perimeters: 0, topLayers: 0, bottomLayers: 0, infillPct: 100, infillPattern: 'grid', speedFactor: 1, supports: false, supportDensityPct: 0 },
-  { name: 'Fine', technology: 'SLS', layerHeight: 0.08, lineWidth: 0, perimeters: 0, topLayers: 0, bottomLayers: 0, infillPct: 100, infillPattern: 'grid', speedFactor: 1, supports: false, supportDensityPct: 0 },
+  {
+    name: 'Draft',
+    technology: 'FDM',
+    layerHeight: 0.28,
+    lineWidth: 0.45,
+    perimeters: 2,
+    topLayers: 3,
+    bottomLayers: 3,
+    infillPct: 10,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: true,
+    supportDensityPct: 12,
+  },
+  {
+    name: 'Standard',
+    technology: 'FDM',
+    layerHeight: 0.2,
+    lineWidth: 0.42,
+    perimeters: 3,
+    topLayers: 5,
+    bottomLayers: 4,
+    infillPct: 15,
+    infillPattern: 'gyroid',
+    speedFactor: 1,
+    supports: true,
+    supportDensityPct: 15,
+  },
+  {
+    name: 'Fine',
+    technology: 'FDM',
+    layerHeight: 0.12,
+    lineWidth: 0.4,
+    perimeters: 3,
+    topLayers: 7,
+    bottomLayers: 5,
+    infillPct: 20,
+    infillPattern: 'gyroid',
+    speedFactor: 0.8,
+    supports: true,
+    supportDensityPct: 15,
+  },
+  {
+    name: 'Draft',
+    technology: 'SLA',
+    layerHeight: 0.1,
+    lineWidth: 0,
+    perimeters: 0,
+    topLayers: 0,
+    bottomLayers: 0,
+    infillPct: 100,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: true,
+    supportDensityPct: 6,
+  },
+  {
+    name: 'Standard',
+    technology: 'SLA',
+    layerHeight: 0.05,
+    lineWidth: 0,
+    perimeters: 0,
+    topLayers: 0,
+    bottomLayers: 0,
+    infillPct: 100,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: true,
+    supportDensityPct: 8,
+  },
+  {
+    name: 'Fine',
+    technology: 'SLA',
+    layerHeight: 0.025,
+    lineWidth: 0,
+    perimeters: 0,
+    topLayers: 0,
+    bottomLayers: 0,
+    infillPct: 100,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: true,
+    supportDensityPct: 8,
+  },
+  {
+    name: 'Draft',
+    technology: 'SLS',
+    layerHeight: 0.15,
+    lineWidth: 0,
+    perimeters: 0,
+    topLayers: 0,
+    bottomLayers: 0,
+    infillPct: 100,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: false,
+    supportDensityPct: 0,
+  },
+  {
+    name: 'Standard',
+    technology: 'SLS',
+    layerHeight: 0.11,
+    lineWidth: 0,
+    perimeters: 0,
+    topLayers: 0,
+    bottomLayers: 0,
+    infillPct: 100,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: false,
+    supportDensityPct: 0,
+  },
+  {
+    name: 'Fine',
+    technology: 'SLS',
+    layerHeight: 0.08,
+    lineWidth: 0,
+    perimeters: 0,
+    topLayers: 0,
+    bottomLayers: 0,
+    infillPct: 100,
+    infillPattern: 'grid',
+    speedFactor: 1,
+    supports: false,
+    supportDensityPct: 0,
+  },
 ];
 
 export const DEFAULT_TERMS = [
@@ -191,7 +306,7 @@ export function defaultSettings(): AppSettings {
   };
 }
 
-export const withId = <T,>(t: T): T & { id: string } => ({ ...t, id: uid() });
+export const withId = <T>(t: T): T & { id: string } => ({ ...t, id: uid() });
 
 export function seedProfiles() {
   return {

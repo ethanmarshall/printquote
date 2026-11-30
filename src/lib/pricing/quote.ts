@@ -42,7 +42,8 @@ export function computeLine(line: QuoteLine, settings: AppSettings, p: Profiles)
   if (!machine) warnings.push('Select a machine.');
   if (!material) warnings.push('Select a material.');
   if (!quality) warnings.push('Select a quality preset.');
-  if (machine && material && material.technology !== machine.technology) warnings.push(`${material.name} is a ${material.technology} material but the machine is ${machine.technology}.`);
+  if (machine && material && material.technology !== machine.technology)
+    warnings.push(`${material.name} is a ${material.technology} material but the machine is ${machine.technology}.`);
   if (machine && quality && quality.technology !== machine.technology) warnings.push(`Quality preset "${quality.name}" is for ${quality.technology}.`);
   if (!line.analysis || !machine || !material || !quality) return { line, machine, material, quality, estimate: null, cost: null, warnings };
   if (!fitsBuildVolume(line.analysis.bbox.size, machine.buildVolume)) warnings.push(`Part exceeds the ${machine.name} build volume.`);
@@ -63,7 +64,7 @@ export function computeLine(line: QuoteLine, settings: AppSettings, p: Profiles)
       timeHours: line.slicer.timeHours,
       materialGrams: grams,
       materialCm3: grams / material.density,
-      filamentMeters: (grams / material.density) * 1000 / (Math.PI * (machine.filamentDiameter / 2) ** 2) / 1000,
+      filamentMeters: ((grams / material.density) * 1000) / (Math.PI * (machine.filamentDiameter / 2) ** 2) / 1000,
     };
   }
   const cost = priceLine(

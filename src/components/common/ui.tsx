@@ -1,8 +1,6 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Icon } from './Icon';
-
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
-export { cx };
+import { cx } from './cx';
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export function Button({
@@ -15,7 +13,8 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md'; icon?: string }) {
   const v = {
     primary: 'bg-brand-700 text-white hover:bg-brand-600 shadow-sm',
-    secondary: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
+    secondary:
+      'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
     ghost: 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
     danger: 'border border-red-300 bg-white text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-400 dark:hover:bg-red-950',
   }[variant];
@@ -23,7 +22,12 @@ export function Button({
   return (
     <button
       type="button"
-      className={cx('inline-flex shrink-0 items-center justify-center rounded-md font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:pointer-events-none disabled:opacity-50', v, s, className)}
+      className={cx(
+        'inline-flex shrink-0 items-center justify-center rounded-md font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:pointer-events-none disabled:opacity-50',
+        v,
+        s,
+        className,
+      )}
       {...rest}
     >
       {icon && <Icon name={icon} className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
@@ -57,9 +61,11 @@ export function NumberInput({
   placeholder,
   disabled,
   className,
+  inputClassName,
   'aria-label': ariaLabel,
 }: {
   value: number | null | undefined;
+  inputClassName?: string;
   onChange: (v: number) => void;
   id?: string;
   min?: number;
@@ -91,7 +97,7 @@ export function NumberInput({
         aria-label={ariaLabel}
         type="text"
         inputMode="decimal"
-        className={cx('input tabular-nums', suffix && 'pr-10')}
+        className={cx('input tabular-nums', suffix && 'pr-10', inputClassName)}
         value={text}
         placeholder={placeholder}
         disabled={disabled}
@@ -113,15 +119,55 @@ export function NumberInput({
 }
 const round = (v: number) => Math.round(v * 10000) / 10000;
 
-export function TextInput({ value, onChange, id, placeholder, type = 'text', className }: { value: string; onChange: (v: string) => void; id?: string; placeholder?: string; type?: string; className?: string }) {
+export function TextInput({
+  value,
+  onChange,
+  id,
+  placeholder,
+  type = 'text',
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  id?: string;
+  placeholder?: string;
+  type?: string;
+  className?: string;
+}) {
   return <input id={id} type={type} className={cx('input', className)} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
 }
 
-export function TextArea({ value, onChange, id, rows = 3, placeholder }: { value: string; onChange: (v: string) => void; id?: string; rows?: number; placeholder?: string }) {
+export function TextArea({
+  value,
+  onChange,
+  id,
+  rows = 3,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  id?: string;
+  rows?: number;
+  placeholder?: string;
+}) {
   return <textarea id={id} rows={rows} className="input resize-y" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
 }
 
-export function Select<T extends string>({ value, onChange, options, id, className, 'aria-label': ariaLabel }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; disabled?: boolean }[]; id?: string; className?: string; 'aria-label'?: string }) {
+export function Select<T extends string>({
+  value,
+  onChange,
+  options,
+  id,
+  className,
+  'aria-label': ariaLabel,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; disabled?: boolean }[];
+  id?: string;
+  className?: string;
+  'aria-label'?: string;
+}) {
   return (
     <select id={id} aria-label={ariaLabel} className={cx('input pr-7', className)} value={value} onChange={(e) => onChange(e.target.value as T)}>
       {options.map((o) => (
@@ -146,7 +192,17 @@ export function Toggle({ checked, onChange, label, id }: { checked: boolean; onC
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { id: T; label: string; icon?: string }[]; value: T; onChange: (v: T) => void; className?: string }) {
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  className,
+}: {
+  tabs: { id: T; label: string; icon?: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  className?: string;
+}) {
   return (
     <div role="tablist" className={cx('flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 dark:bg-slate-800/70', className)}>
       {tabs.map((t) => (
@@ -158,7 +214,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: { t
           onClick={() => onChange(t.id)}
           className={cx(
             'inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition',
-            value === t.id ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+            value === t.id
+              ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
+              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
           )}
         >
           {t.icon && <Icon name={t.icon} className="h-3.5 w-3.5" />}
@@ -169,7 +227,21 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: { t
   );
 }
 
-export function Modal({ open, onClose, title, children, wide, dismissable = true }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean; dismissable?: boolean }) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  wide,
+  dismissable = true,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: ReactNode;
+  children: ReactNode;
+  wide?: boolean;
+  dismissable?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -186,8 +258,17 @@ export function Modal({ open, onClose, title, children, wide, dismissable = true
   }, [open, onClose, dismissable]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" onMouseDown={(e) => dismissable && e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} className={cx('card flex max-h-[92vh] w-full flex-col', wide ? 'max-w-3xl' : 'max-w-lg')}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+      onMouseDown={(e) => dismissable && e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
+        className={cx('card flex max-h-[92vh] w-full flex-col', wide ? 'max-w-3xl' : 'max-w-lg')}
+      >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <h2 className="text-base font-semibold">{title}</h2>
           {dismissable && (

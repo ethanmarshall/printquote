@@ -6,7 +6,10 @@ export function isBinaryStl(buf: ArrayBuffer): boolean {
   const n = new DataView(buf).getUint32(80, true);
   if (84 + n * 50 === buf.byteLength) return true;
   // Some exporters write "solid" in binary headers, so only treat it as ASCII if it parses as text.
-  const head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(512, buf.byteLength))).trimStart().toLowerCase();
+  const head = new TextDecoder()
+    .decode(new Uint8Array(buf, 0, Math.min(512, buf.byteLength)))
+    .trimStart()
+    .toLowerCase();
   return !(head.startsWith('solid') && head.includes('facet'));
 }
 
@@ -52,11 +55,19 @@ export function toBinaryStl(pos: Float32Array): Uint8Array {
   for (let t = 0; t < n; t++) {
     const i = t * 9;
     const base = 84 + t * 50;
-    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
-    const wx = pos[i + 6] - pos[i], wy = pos[i + 7] - pos[i + 1], wz = pos[i + 8] - pos[i + 2];
-    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const ux = pos[i + 3] - pos[i],
+      uy = pos[i + 4] - pos[i + 1],
+      uz = pos[i + 5] - pos[i + 2];
+    const wx = pos[i + 6] - pos[i],
+      wy = pos[i + 7] - pos[i + 1],
+      wz = pos[i + 8] - pos[i + 2];
+    let nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nz = ux * wy - uy * wx;
     const l = Math.hypot(nx, ny, nz) || 1;
-    nx /= l; ny /= l; nz /= l;
+    nx /= l;
+    ny /= l;
+    nz /= l;
     dv.setFloat32(base, nx, true);
     dv.setFloat32(base + 4, ny, true);
     dv.setFloat32(base + 8, nz, true);

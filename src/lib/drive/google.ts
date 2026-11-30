@@ -59,7 +59,11 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 
 async function pkceAuthorize(interactive: boolean, loginHint?: string): Promise<StoredToken> {
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
@@ -166,7 +170,11 @@ export async function signOut() {
   lastEmail = undefined;
   if (t) {
     try {
-      await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: t.accessToken }) });
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: t.accessToken }),
+      });
     } catch {
       /* offline: the token simply expires */
     }
@@ -205,7 +213,10 @@ export async function pickModelFiles(): Promise<PickedFile[]> {
   await loadScript('https://apis.google.com/js/api.js');
   await new Promise<void>((resolve, reject) => gapi.load('picker', { callback: resolve, onerror: () => reject(new Error('Could not load Google Picker.')) }));
   return new Promise((resolve) => {
-    const view = new google.picker.DocsView(google.picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(google.picker.DocsViewMode.LIST);
+    const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+      .setIncludeFolders(true)
+      .setSelectFolderEnabled(false)
+      .setMode(google.picker.DocsViewMode.LIST);
     const builder = new google.picker.PickerBuilder()
       .addView(view)
       .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
@@ -213,7 +224,8 @@ export async function pickModelFiles(): Promise<PickedFile[]> {
       .setDeveloperKey(API_KEY)
       .setTitle('Choose STL, 3MF, OBJ or STEP files')
       .setCallback((data: { action: string; docs?: { id: string; name: string; mimeType: string; sizeBytes?: number }[] }) => {
-        if (data.action === google.picker.Action.PICKED) resolve((data.docs ?? []).map((d) => ({ id: d.id, name: d.name, mimeType: d.mimeType, sizeBytes: d.sizeBytes })));
+        if (data.action === google.picker.Action.PICKED)
+          resolve((data.docs ?? []).map((d) => ({ id: d.id, name: d.name, mimeType: d.mimeType, sizeBytes: d.sizeBytes })));
         else if (data.action === google.picker.Action.CANCEL) resolve([]);
       });
     if (APP_ID) builder.setAppId(APP_ID);

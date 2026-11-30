@@ -22,44 +22,44 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-        // The service worker is pointless inside the desktop shell; virtual modules stay as no-ops.
-        disable: isTauri,
-        registerType: 'prompt',
-        injectRegister: false,
-        includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'oauth-callback.html'],
-        manifest: {
-          name: 'PrintQuote: 3D Print Pricing',
-          short_name: 'PrintQuote',
-          description: 'Estimate, price and quote 3D prints entirely in your browser.',
-          theme_color: '#0f766e',
-          background_color: '#0b1220',
-          display: 'standalone',
-          start_url: './',
-          scope: './',
-          icons: [
-            { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          ],
-          file_handlers: [
-            {
-              action: './',
-              accept: {
-                'model/stl': ['.stl'],
-                'model/3mf': ['.3mf'],
-                'model/obj': ['.obj'],
-                'model/step': ['.step', '.stp'],
-              },
+      // The service worker is pointless inside the desktop shell; virtual modules stay as no-ops.
+      disable: isTauri,
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'oauth-callback.html'],
+      manifest: {
+        name: 'PrintQuote: 3D Print Pricing',
+        short_name: 'PrintQuote',
+        description: 'Estimate, price and quote 3D prints entirely in your browser.',
+        theme_color: '#0f766e',
+        background_color: '#0b1220',
+        display: 'standalone',
+        start_url: './',
+        scope: './',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        file_handlers: [
+          {
+            action: './',
+            accept: {
+              'model/stl': ['.stl'],
+              'model/3mf': ['.3mf'],
+              'model/obj': ['.obj'],
+              'model/step': ['.step', '.stp'],
             },
-          ],
-        },
-        workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,wasm,woff2}'],
-          // The STEP kernel (OpenCascade WASM) is large; precache it so STEP works offline.
-          maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
-          navigateFallbackDenylist: [/oauth-callback\.html$/],
-        },
-      }),
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,woff2}'],
+        // The STEP kernel (OpenCascade WASM) is large; precache it so STEP works offline.
+        maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
+        navigateFallbackDenylist: [/oauth-callback\.html$/],
+      },
+    }),
   ],
   test: {
     environment: 'node',

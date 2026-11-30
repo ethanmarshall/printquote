@@ -5,7 +5,7 @@ import type { LineResult, QuoteResult } from '../../lib/pricing/quote';
 import { useMoney } from '../../hooks/useQuote';
 import { Tabs } from '../common/ui';
 
-export const CHART_COLORS: Record<string, string> = {
+const CHART_COLORS: Record<string, string> = {
   material: '#0d9488',
   machine: '#2563eb',
   electricity: '#eab308',
@@ -20,7 +20,11 @@ export const CHART_COLORS: Record<string, string> = {
   profit: '#16a34a',
 };
 
-type Row = { key: string; label: string; value: number };
+interface Row {
+  key: string;
+  label: string;
+  value: number;
+}
 
 function rowsFromCategories(c: CostCategories & Partial<{ jobSetup: number; packaging: number }>): Row[] {
   const rows: Row[] = (Object.keys(CATEGORY_LABELS) as (keyof CostCategories)[]).map((k) => ({ key: k, label: CATEGORY_LABELS[k], value: c[k] }));
@@ -121,9 +125,7 @@ export function CostBreakdown({ lr, result }: { lr: LineResult | null; result: Q
         <BreakdownChart rows={rowsFromCategories(t.costByCategory)} price={t.subtotal} />
       )}
       {effective === 'quote' && (
-        <p className="text-[11px] text-slate-500">
-          Price shown is the subtotal before shipping and tax, including rush and minimum order adjustments.
-        </p>
+        <p className="text-[11px] text-slate-500">Price shown is the subtotal before shipping and tax, including rush and minimum order adjustments.</p>
       )}
     </div>
   );

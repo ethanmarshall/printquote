@@ -61,7 +61,9 @@ export async function buildQuotePdf(quote: Quote, result: QuoteResult, settings:
   doc.text(c.name || 'Quote', x, 14);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  const contact = [c.address.replace(/\n/g, ', '), [c.email, c.phone, c.website].filter(Boolean).join('  |  '), c.taxId ? `Tax ID: ${c.taxId}` : ''].filter(Boolean);
+  const contact = [c.address.replace(/\n/g, ', '), [c.email, c.phone, c.website].filter(Boolean).join('  |  '), c.taxId ? `Tax ID: ${c.taxId}` : ''].filter(
+    Boolean,
+  );
   contact.forEach((line, i) => doc.text(line, x, 20 + i * 4.2, { maxWidth: W - x - 70 }));
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
@@ -101,7 +103,11 @@ export async function buildQuotePdf(quote: Quote, result: QuoteResult, settings:
     thumbs.push(models[l.modelId]?.thumbnail ?? '');
     const size = l.analysis?.bbox.size;
     const dims = size ? `${size.x.toFixed(1)} x ${size.y.toFixed(1)} x ${size.z.toFixed(1)} mm` : '';
-    const spec = [lr.material?.name, lr.quality?.name && `${lr.quality.name} ${(l.layerHeight ?? lr.quality.layerHeight).toFixed(2)} mm layers`, lr.machine?.technology === 'FDM' && lr.quality ? `${l.infillPct ?? lr.quality.infillPct}% infill` : '']
+    const spec = [
+      lr.material?.name,
+      lr.quality?.name && `${lr.quality.name} ${(l.layerHeight ?? lr.quality.layerHeight).toFixed(2)} mm layers`,
+      lr.machine?.technology === 'FDM' && lr.quality ? `${l.infillPct ?? lr.quality.infillPct}% infill` : '',
+    ]
       .filter(Boolean)
       .join(', ');
     const desc = [l.name, spec, dims, l.notes].filter(Boolean).join('\n');

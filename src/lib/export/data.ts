@@ -3,14 +3,35 @@ import type { QuoteResult } from '../pricing/quote';
 import { roundMoney } from '../pricing/engine';
 
 const csvCell = (v: unknown) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
   const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
+  // Neutralize spreadsheet formulas in text cells (CSV injection), then quote when needed.
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\n\r']/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 export function quoteToCsv(quote: Quote, result: QuoteResult): string {
   const cur = quote.currency;
   const r = (v: number) => roundMoney(v, cur);
-  const head = ['Quote', 'Part', 'File model id', 'Quantity', 'Machine', 'Material', 'Quality', 'Layer height (mm)', 'Infill (%)', 'Time per part (h)', 'Material per part (g)', 'Estimate source', 'Cost per part', 'Unit price', 'Discount (%)', 'Line total', 'Currency'];
+  const head = [
+    'Quote',
+    'Part',
+    'File model id',
+    'Quantity',
+    'Machine',
+    'Material',
+    'Quality',
+    'Layer height (mm)',
+    'Infill (%)',
+    'Time per part (h)',
+    'Material per part (g)',
+    'Estimate source',
+    'Cost per part',
+    'Unit price',
+    'Discount (%)',
+    'Line total',
+    'Currency',
+  ];
   const rows = result.lines.map((lr) => [
     quote.number,
     lr.line.name,

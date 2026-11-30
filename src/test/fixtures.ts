@@ -5,16 +5,28 @@ import { MACHINE_TEMPLATES, MATERIAL_TEMPLATES, QUALITY_TEMPLATES, defaultSettin
 /** Axis-aligned box as an outward-wound triangle soup. */
 export function box(sx: number, sy: number, sz: number, ox = 0, oy = 0, oz = 0): Float32Array {
   const v = [
-    [0, 0, 0], [sx, 0, 0], [sx, sy, 0], [0, sy, 0],
-    [0, 0, sz], [sx, 0, sz], [sx, sy, sz], [0, sy, sz],
+    [0, 0, 0],
+    [sx, 0, 0],
+    [sx, sy, 0],
+    [0, sy, 0],
+    [0, 0, sz],
+    [sx, 0, sz],
+    [sx, sy, sz],
+    [0, sy, sz],
   ].map(([x, y, z]) => [x + ox, y + oy, z + oz]);
   const f = [
-    [0, 2, 1], [0, 3, 2], // bottom (-z)
-    [4, 5, 6], [4, 6, 7], // top (+z)
-    [0, 1, 5], [0, 5, 4], // front (-y)
-    [2, 3, 7], [2, 7, 6], // back (+y)
-    [1, 2, 6], [1, 6, 5], // right (+x)
-    [3, 0, 4], [3, 4, 7], // left (-x)
+    [0, 2, 1],
+    [0, 3, 2], // bottom (-z)
+    [4, 5, 6],
+    [4, 6, 7], // top (+z)
+    [0, 1, 5],
+    [0, 5, 4], // front (-y)
+    [2, 3, 7],
+    [2, 7, 6], // back (+y)
+    [1, 2, 6],
+    [1, 6, 5], // right (+x)
+    [3, 0, 4],
+    [3, 4, 7], // left (-x)
   ];
   return new Float32Array(f.flatMap((t) => t.flatMap((i) => v[i])));
 }
@@ -22,7 +34,10 @@ export function box(sx: number, sy: number, sz: number, ox = 0, oy = 0, oz = 0):
 export const concat = (...arrs: Float32Array[]) => {
   const out = new Float32Array(arrs.reduce((a, b) => a + b.length, 0));
   let o = 0;
-  for (const a of arrs) { out.set(a, o); o += a.length; }
+  for (const a of arrs) {
+    out.set(a, o);
+    o += a.length;
+  }
   return out;
 };
 

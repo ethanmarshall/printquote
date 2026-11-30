@@ -19,7 +19,14 @@ ctx.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         const parsed = await parseModel(req.format, req.buffer);
         const b = computeBounds(parsed.positions);
         post(
-          { type: 'parsed', id: req.id, positions: parsed.positions, unit: parsed.unit, warnings: parsed.warnings, rawMaxDim: Math.max(b.size.x, b.size.y, b.size.z) },
+          {
+            type: 'parsed',
+            id: req.id,
+            positions: parsed.positions,
+            unit: parsed.unit,
+            warnings: parsed.warnings,
+            rawMaxDim: Math.max(b.size.x, b.size.y, b.size.z),
+          },
           [parsed.positions.buffer],
         );
         break;

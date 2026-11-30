@@ -13,44 +13,77 @@ Stack: TypeScript, React 19, Vite 8, Tailwind 4, Zustand, three.js via react-thr
 
 ## Quick start
 
+Requires Node.js 20.19 or newer (22 LTS recommended).
+
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 35 unit tests (pricing engine, parsers, analysis, estimator)
-npm run build        # static site in dist/
-npm run preview      # serve dist/ locally (service worker active)
 ```
 
-Deploy `dist/` to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages, S3). The build uses a relative base path, so it also works from a sub-folder. Serve over HTTPS so the service worker and PWA install work.
+Then drop any file from `samples/` onto the page.
+
+## Scripts
+
+| Script                            | What it does                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `npm run dev`                     | Vite dev server with hot reload                                                                  |
+| `npm run build`                   | Type-check, then build the static site into `dist/` (with service worker)                        |
+| `npm run preview`                 | Serve `dist/` locally to test the production build and PWA                                       |
+| `npm test`                        | Vitest unit tests (pricing engine, parsers, mesh analysis, estimator, sample files)              |
+| `npm run test:watch`              | Vitest in watch mode                                                                             |
+| `npm run typecheck`               | `tsc --noEmit` in strict mode                                                                    |
+| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint strict + stylistic, React hooks, React refresh), zero warnings allowed |
+| `npm run format` / `format:check` | Prettier                                                                                         |
+| `npm run check`                   | Typecheck, lint, format check and tests, as CI runs them                                         |
+| `npm run samples`                 | Regenerate the STL files in `samples/` from `src/test/shapes.ts`                                 |
+| `npm run icons`                   | Regenerate desktop icons from `public/icon-1024.png`                                             |
+| `npm run desktop:dev`             | Run the Tauri desktop app against the dev server                                                 |
+| `npm run desktop:build:mac`       | Universal macOS `.dmg`                                                                           |
+| `npm run desktop:build:win`       | Windows `.msi` and NSIS `.exe` installer                                                         |
+
+## Sample files
+
+`samples/` holds known shapes used by the tests and handy for trying the app:
+
+| File                                   | Shape                                                                                  | Expected                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `cube-20mm.stl`, `cube-20mm-ascii.stl` | 20 mm cube, binary and ASCII                                                           | 8.000 cm³, 24 cm²                                             |
+| `sphere-r15mm.stl`                     | r = 15 mm UV sphere (64 x 32)                                                          | within 1% of 14.137 cm³                                       |
+| `cylinder-r10-h30mm.stl`               | r = 10, h = 30 mm, 128-sided prism                                                     | 9.421 cm³ (pi r² h = 9.425)                                   |
+| `tee-overhang.stl`                     | T with two 15 x 20 mm overhangs at 40 mm; binary file whose header starts with "solid" | 24.000 cm³, about 24 cm³ of support envelope                  |
+| `block-2x1x0.5in.stl`                  | 2 x 1 x 0.5 block written in inches                                                    | triggers the inches suggestion; 16.387 cm³ once set to inches |
 
 ## Features
 
 **Import**
+
 - Drag and drop anywhere on the workspace, file picker, multi-file batch import (parsed in parallel on a worker pool).
 - STL (binary and ASCII, including binary files whose header starts with "solid"), 3MF (components, build transforms, units, multiple model parts), OBJ (polygons, negative indices), STEP/STP (OpenCascade WASM, lazily loaded and tessellated in a worker).
 - Google Drive import via the Google Picker (see setup below).
 - Installed PWA registers as a handler for .stl/.3mf/.obj/.step files (Chromium file handling API).
 
 **Validation and units**
+
 - Open (non-watertight) edges, non-manifold edges, inconsistent winding, inverted normals (with a one-click fix), zero volume, degenerate triangles, tiny or huge scale.
 - 3MF and STEP units are read from the file. STL and OBJ use the default unit from Settings. A part under 3 units in its largest dimension triggers a "this might be inches" suggestion. Every part has a manual mm/cm/inch override.
 
 **Analysis (Web Worker, with progress)**
+
 - Volume, surface area, bounding box, triangle count, center of mass.
-- Overhang area and support volume for a configurable overhang angle. Each overhanging face drops a column to the first upward-facing surface below it or to the plate, found with an XY grid acceleration structure.
+- Overhang area and support volume for a configurable overhang angle (see the estimation model below).
 - Lay flat (largest flat face down) and auto-orient (tries 6 axis orientations plus the 8 largest flat faces and picks the least support, rejecting orientations that do not fit the machine).
 
-**Print estimate** (clearly labeled as an estimate everywhere)
-- FDM: walls from side area x perimeters x line width, skins from projected top and bottom area x layers, sparse infill with pattern factors, supports at a density, an acceleration-aware trapezoidal speed model per feature, a hotend volumetric flow cap, travel overhead and layer-change time.
-- Resin: layer count x (exposure + lift), with bottom layers, and the build time shared across all parts that fit on the plate.
-- SLS: sinter rate per cm³ plus recoat time for the powder stack, parts nested by packing density, and cool-down time counted as machine occupancy.
-- Per-machine **time and material calibration factors**.
-- Desktop only: per FDM machine, point to a PrusaSlicer or OrcaSlicer CLI to get exact time and grams from the G-code. If it fails, the estimate is used and the error is shown.
+**Print estimate** (labeled as an estimate everywhere; see "Estimation model and its limits")
+
+- FDM, resin and SLS models with per-machine time and material calibration factors.
+- Desktop only: per FDM machine, point to a PrusaSlicer or OrcaSlicer CLI to get exact time and grams from the G-code, with automatic fallback to the estimate.
 
 **Viewer**
+
 - Orbit, pan, zoom, shaded and wireframe, build plate with grid and machine volume outline (turns red if the part does not fit, with a banner), dimension labels, center of mass marker, overhang highlighting, rotate 90° about X/Y/Z, lay flat, auto-orient, reset, fit view.
 
 **Pricing engine** (`src/lib/pricing/engine.ts`, pure functions, unit tested)
+
 - Material: price per kg, per spool (with net weight) or per liter (via density), with a waste factor.
 - Machine: hourly rate from purchase price, lifespan, maintenance and utilization, or a manual rate.
 - Electricity: watts x hours x rate per kWh.
@@ -61,6 +94,7 @@ Deploy `dist/` to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pag
 - Presets for FDM, resin and SLS machines, materials, and Draft/Standard/Fine quality per technology. All editable.
 
 **Quotes**
+
 - Cart-style multi-part quotes with per-line quantity, machine, material, quality, layer height, infill, supports, post-processing minutes, extras and notes.
 - Customer details, quote number, status, validity date, notes, terms, rush, shipping override.
 - Cost breakdown donut chart per part or whole quote, including margin.
@@ -71,8 +105,41 @@ Deploy `dist/` to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pag
 - Optional Save to Drive for the quote PDF and a backup.
 
 **UX**
+
 - First-run setup wizard (business, machine, material, rates).
 - Light, dark and system themes. Responsive down to phone width. Keyboard focus styles, labeled controls, ARIA on tabs, dialogs, progress and toasts, reduced-motion support.
+
+## Estimation model and its limits
+
+Everything here lives in `src/lib/geometry/analysis.ts` and `src/lib/geometry/estimate.ts`. It is a model of a slicer, not a slicer: it reasons about volumes and areas instead of generating toolpaths, so it is fast (milliseconds once the mesh is analyzed) and runs in the browser, and the What if panel can re-price live.
+
+**Mesh measurements.** Volume and center of mass come from signed tetrahedra against the origin, so they are exact for closed meshes. Faces are classified by normal: `|nz| > 0.5` counts as top or bottom skin (projected area), the rest as wall area. Faces within 0.2 mm of the plate are bed contact.
+
+**Supports.** A face needs support when its normal points down more steeply than the overhang angle (`nz < -sin(angle)`, angle measured from vertical). Each such face is sampled on a sub-triangle grid of about 1 mm (at most 24 x 24 samples). From every sample a ray goes straight down to the first upward-facing surface below (or the plate), found through an XY grid of buckets; the column between them is the support envelope. Samples resting on geometry (within 0.2 mm) do not count, so coincident internal faces are ignored. The envelope is multiplied by the preset's support density.
+
+**FDM.**
+
+- Walls = wall area x perimeters x line width. Skins = projected top area x top layers x layer height, plus the same for the bottom. If the shell exceeds the part volume (thin parts) it is scaled down so the part is printed solid.
+- Infill = (volume - shell) x infill % x pattern material factor (lightning uses about 35%).
+- Supports = envelope x support density.
+- Time per feature = volume / (line width x layer height x effective speed). Effective speed is the configured speed times the quality speed factor, capped by the hotend's volumetric flow limit, then reduced by a trapezoidal acceleration profile over a typical move length (from mesh edge length for walls, from part size for infill). Infill pattern time factors cover direction changes (gyroid 1.25, honeycomb 1.4).
+- Plus travel overhead (% of extrusion time) and a fixed layer-change time per layer.
+- Parts per plate come from the footprint plus 5 mm spacing over 70% of the bed; they share plate setup, not print time.
+
+**Resin.** Time = bottom layers x (bottom exposure + lift) + other layers x (exposure + lift), shared by all parts that fit on the plate (footprint plus 4 mm spacing over 80% of the plate). Material = (part + support envelope x density) x resin density.
+
+**SLS.** Time per part = volume / sinter rate + (recoat time for the powder stack) / parts per build, where capacity comes from bounding box volume and packing density. Cool-down is counted as machine time (not electricity). Material = part volume x density, with powder refresh in the material's waste factor.
+
+**Calibration.** Each machine has a time factor and a material factor that multiply the estimate. Print a few typical parts, compare against your slicer or the real print, and set factor = real / estimated. The desktop slicer bridge bypasses the model entirely for FDM.
+
+**Known limits.**
+
+- Before calibration, expect FDM times within roughly 15 to 30% of a slicer's for typical parts. Very small parts (dominated by layer changes and cooling minimums), very tall thin parts, and parts with lots of small features are the least accurate.
+- Minimum layer time, cooling slowdowns, seams, ironing, brims, rafts, purge towers and multi-material changes are not modeled (put them into waste %, travel overhead or calibration).
+- Supports are an envelope, not tree or organic supports, and every steep face is treated as needing support (bridges included). Tune support density per preset.
+- Resin hollowing and drain holes are not modeled (parts are solid). Resin plate packing and SLS nesting use bounding boxes.
+- Overlapping or touching shells are not merged: their volumes add up, so boolean-union your model if shells intersect.
+- Non-watertight meshes still get numbers, but volume (and everything built on it) can be wrong; the app flags this.
 
 ## Pricing math
 
@@ -98,9 +165,25 @@ Quote level: job setup and packaging get the same markup, then rush (`x multipli
 
 The failure buffer is the expected reprint cost: with failure probability `p` you print `1 / (1 - p)` times on average.
 
+## Deploying the web build
+
+`npm run build` produces a fully static `dist/`. Upload it to any static host:
+
+- **Netlify / Cloudflare Pages / Vercel**: build command `npm run build`, output directory `dist`. Set the `VITE_GOOGLE_*` variables in the host's environment settings if you use Drive (they are read at build time).
+- **GitHub Pages**: build in a workflow and publish `dist/` (for example with `actions/upload-pages-artifact` and `actions/deploy-pages`). The relative base path means a project page such as `https://user.github.io/printquote/` works without changes.
+- **S3 / any web server**: copy `dist/` as-is.
+
+Requirements:
+
+- Serve over **HTTPS** (service worker, PWA install, Drive OAuth and `crypto.subtle` all need a secure context; `localhost` is exempt).
+- Serve `.wasm` as `application/wasm` (all the hosts above do by default).
+- Do not cache `index.html` and `sw.js` for long; every other file in `assets/` is content-hashed and can be cached forever.
+- Add your deployed origin to the Google OAuth client if you use Drive (see below).
+
 ## Desktop app (Tauri)
 
 Prerequisites: Rust (stable) and the Tauri 2 system dependencies.
+
 - macOS: Xcode Command Line Tools. For a universal binary: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 - Windows: Microsoft C++ Build Tools and WebView2 (preinstalled on Windows 10/11; the installer bootstraps it otherwise).
 
@@ -116,10 +199,12 @@ Build each installer on its own OS (or use the included GitHub Actions workflow 
 **Code signing.** Unsigned builds work but show Gatekeeper and SmartScreen warnings. For macOS, set the `APPLE_*` secrets in the workflow (Developer ID certificate plus notarization). For Windows, add a `certificateThumbprint` under `bundle.windows` in `src-tauri/tauri.conf.json` or sign in CI. See the Tauri distribution docs.
 
 What the desktop shell adds (in `src-tauri/src`):
+
 - `save_file`: native "Save as" dialog for PDF/CSV/JSON/backup. The path comes from the dialog, not from web content.
 - `slicer_estimate`: writes the oriented part as STL to a temp folder, runs the slicer CLI with a 10 minute timeout, parses `estimated printing time` and `filament used [g]`/`[mm]` (PrusaSlicer) or `total estimated time`/`total filament weight` (OrcaSlicer) from the G-code, and deletes the temp folder. Only executables whose file name contains "prusa", "orca" or "slicer" are allowed. Rust unit tests cover the G-code parsing (`cargo test --manifest-path src-tauri/Cargo.toml`).
 
 Slicer setup per machine (Settings, Machines, FDM machine):
+
 - PrusaSlicer: executable path (macOS: `/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer`, Windows: `prusa-slicer-console.exe`) and a config `.ini` exported via File, Export, Export Config.
 - OrcaSlicer: executable path and `machine.json;process.json;filament.json` exported from Orca.
 
@@ -150,29 +235,145 @@ Drive is hidden in the desktop app because Google does not accept the webview's 
 ## Project layout
 
 ```
-src/
-  types.ts                     domain types (plain data, stored as-is)
-  lib/
-    pricing/engine.ts          pure pricing engine (+ engine.test.ts)
-    pricing/quote.ts           lines + profiles + estimator -> priced quote
-    geometry/math.ts           quaternions, transforms, bounds, winding
-    geometry/analysis.ts       measurements, validation, supports, orientation (+ tests)
-    geometry/estimate.ts       simplified slicing model for FDM, resin, SLS
-    geometry/parsers/          STL, OBJ, 3MF, STEP
-    export/pdf.ts, data.ts     PDF, CSV, JSON, backup
-    drive/google.ts            OAuth PKCE / GIS, Picker, download, upload
-    platform/index.ts          web vs desktop (save, slicer)
-    db.ts, defaults.ts, thumbnail.ts
-  workers/                     geometry worker, protocol, worker pool
-  store/app.ts                 Zustand store and actions
-  components/                  viewer, quote workspace, history, settings, wizard
-src-tauri/                     Tauri 2 shell (Rust), config, icons, capabilities
-public/oauth-callback.html     OAuth popup relay (same-origin postMessage)
+printquote/
+├── .github/
+│   └── workflows/
+│       ├── ci.yml
+│       └── desktop-release.yml
+├── public/
+│   ├── favicon.svg
+│   ├── icon-1024.png
+│   ├── icon-192.png
+│   ├── icon-512.png
+│   └── oauth-callback.html
+├── samples/
+│   ├── block-2x1x0.5in.stl
+│   ├── cube-20mm-ascii.stl
+│   ├── cube-20mm.stl
+│   ├── cylinder-r10-h30mm.stl
+│   ├── sphere-r15mm.stl
+│   └── tee-overhang.stl
+├── scripts/
+│   └── generate-samples.ts
+├── src/
+│   ├── components/
+│   │   ├── common/
+│   │   │   ├── cx.ts
+│   │   │   ├── Icon.tsx
+│   │   │   ├── Toasts.tsx
+│   │   │   └── ui.tsx
+│   │   ├── history/
+│   │   │   └── QuoteHistory.tsx
+│   │   ├── quote/
+│   │   │   ├── CostBreakdown.tsx
+│   │   │   ├── ImportPanel.tsx
+│   │   │   ├── LineEditor.tsx
+│   │   │   ├── PartsList.tsx
+│   │   │   ├── QuotePanel.tsx
+│   │   │   ├── WhatIf.tsx
+│   │   │   └── Workspace.tsx
+│   │   ├── settings/
+│   │   │   ├── forms.tsx
+│   │   │   ├── ProfileEditors.tsx
+│   │   │   └── SettingsView.tsx
+│   │   ├── viewer/
+│   │   │   └── Viewer.tsx
+│   │   └── wizard/
+│   │       └── SetupWizard.tsx
+│   ├── hooks/
+│   │   ├── useQuote.ts
+│   │   └── useQuoteExports.ts
+│   ├── lib/
+│   │   ├── drive/
+│   │   │   └── google.ts
+│   │   ├── export/
+│   │   │   ├── data.ts
+│   │   │   └── pdf.ts
+│   │   ├── geometry/
+│   │   │   ├── parsers/
+│   │   │   │   ├── index.ts
+│   │   │   │   ├── obj.ts
+│   │   │   │   ├── occt.d.ts
+│   │   │   │   ├── step.ts
+│   │   │   │   ├── stl.ts
+│   │   │   │   ├── threemf.ts
+│   │   │   │   └── types.ts
+│   │   │   ├── analysis.ts
+│   │   │   ├── estimate.ts
+│   │   │   ├── geometry.test.ts
+│   │   │   ├── math.ts
+│   │   │   └── shapes.test.ts
+│   │   ├── platform/
+│   │   │   └── index.ts
+│   │   ├── pricing/
+│   │   │   ├── engine.test.ts
+│   │   │   ├── engine.ts
+│   │   │   └── quote.ts
+│   │   ├── currencies.ts
+│   │   ├── db.ts
+│   │   ├── defaults.ts
+│   │   ├── files.ts
+│   │   ├── images.ts
+│   │   └── thumbnail.ts
+│   ├── store/
+│   │   └── app.ts
+│   ├── test/
+│   │   ├── fixtures.ts
+│   │   └── shapes.ts
+│   ├── workers/
+│   │   ├── client.ts
+│   │   ├── geometry.worker.ts
+│   │   └── protocol.ts
+│   ├── App.tsx
+│   ├── index.css
+│   ├── main.tsx
+│   └── types.ts
+├── src-tauri/
+│   ├── capabilities/
+│   │   └── default.json
+│   ├── src/
+│   │   ├── lib.rs
+│   │   ├── main.rs
+│   │   └── slicer.rs
+│   ├── build.rs
+│   ├── Cargo.lock
+│   ├── Cargo.toml
+│   ├── icons/                  (generated by `npm run icons`)
+│   └── tauri.conf.json
+├── .editorconfig
+├── .env.example
+├── .gitignore
+├── .prettierignore
+├── .prettierrc.json
+├── eslint.config.js
+├── index.html
+├── package-lock.json
+├── package.json
+├── README.md
+├── tsconfig.json
+└── vite.config.ts
 ```
+
+Where things are:
+
+- `src/lib/pricing/engine.ts`: pure pricing functions. `src/lib/pricing/quote.ts` joins lines, profiles and the estimator.
+- `src/lib/geometry/`: parsers, analysis, orientation and the estimator. Pure TypeScript, run inside `src/workers/geometry.worker.ts` through a small worker pool (`src/workers/client.ts`).
+- `src/store/app.ts`: Zustand store with all actions (import, analyze, orient, autosave, profiles).
+- `src/components/`: React UI. `quote/` is the main workspace, `settings/` the profile editors, `viewer/` the react-three-fiber scene.
+- `src/test/`: fixtures and the procedural shapes shared by the tests and `scripts/generate-samples.ts`.
+- `src-tauri/`: the desktop shell (Rust): native save dialog, slicer bridge, config and capabilities.
+
+## Engineering
+
+- TypeScript `strict` with `noUnusedLocals`, `noUnusedParameters` and `noFallthroughCasesInSwitch`.
+- ESLint flat config (`eslint.config.js`): typescript-eslint strict and stylistic, React hooks (including the React Compiler rules), React refresh, Prettier-compatible. `npm run lint` fails on any warning.
+- Prettier (`.prettierrc.json`), EditorConfig.
+- 49 Vitest tests: pricing math (rates, tiers, markup vs margin, failure buffer, rush, minimum, tax, shipping), parsers (binary/ASCII STL, OBJ, 3MF with components and units), analysis against a cube, UV sphere, cylinder and T shape with analytic volumes, areas, centers of mass and support envelopes, validation (open, non-manifold, inverted, zero volume, scale), orientation, the estimator's behavior,, the committed sample files, and IndexedDB seeding and cleanup (via fake-indexeddb). Rust tests cover G-code parsing.
+- CI (`.github/workflows/ci.yml`) runs typecheck, tests and build, plus the Rust tests.
 
 ## Decisions and assumptions
 
-The request was cut off mid-sentence ("A first-run setup wizard for machine, material"). I completed it as: wizard covering business, machine, material and rates, plus the usual quality bar (accessibility, tests, docs). Other judgment calls:
+Judgment calls where the brief left room:
 
 - **Currency**: one currency per workspace. All prices you enter are in that currency and nothing is converted. Each quote stores the currency it was priced in.
 - **Shipping** is passed through without markup. Job setup and packaging are marked up like parts.
@@ -189,9 +390,7 @@ The request was cut off mid-sentence ("A first-run setup wizard for machine, mat
 
 ## Limitations
 
-- The estimator is not a slicer. Expect plus or minus 15 to 30% on time before calibration. Calibrate each machine by comparing a few parts against your slicer and setting the time and material factors (real / estimated).
-- The overhang model treats every downward face steeper than the angle as needing support, including small bridges, so it errs on the side of more support.
-- Self-intersecting or overlapping shells (two boxes touching, for example) still report as watertight; volume is the sum of the shells.
+- See "Estimation model and its limits" for the estimator.
 - Browser storage can be evicted under storage pressure in some browsers. The app requests persistent storage (usually granted for installed PWAs) and export backups regularly.
 
 ## Third-party licenses

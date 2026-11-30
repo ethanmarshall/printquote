@@ -1,6 +1,6 @@
 import { useApp } from '../../store/app';
 import { Icon } from './Icon';
-import { cx } from './ui';
+import { cx } from './cx';
 
 export function Toasts() {
   const toasts = useApp((s) => s.toasts);

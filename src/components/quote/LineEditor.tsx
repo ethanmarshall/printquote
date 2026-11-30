@@ -68,11 +68,22 @@ export function LineEditor({ lr }: { lr: LineResult }) {
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Layer height" hint={l.layerHeight === null ? 'From preset' : undefined}>
-          {(id) => <NumberInput id={id} value={l.layerHeight ?? lr.quality?.layerHeight} min={0.01} max={1.2} suffix="mm" onChange={(layerHeight) => set({ layerHeight })} />}
+          {(id) => (
+            <NumberInput
+              id={id}
+              value={l.layerHeight ?? lr.quality?.layerHeight}
+              min={0.01}
+              max={1.2}
+              suffix="mm"
+              onChange={(layerHeight) => set({ layerHeight })}
+            />
+          )}
         </Field>
         {tech === 'FDM' && (
           <Field label="Infill" hint={l.infillPct === null ? 'From preset' : undefined}>
-            {(id) => <NumberInput id={id} value={l.infillPct ?? lr.quality?.infillPct} min={0} max={100} suffix="%" onChange={(infillPct) => set({ infillPct })} />}
+            {(id) => (
+              <NumberInput id={id} value={l.infillPct ?? lr.quality?.infillPct} min={0} max={100} suffix="%" onChange={(infillPct) => set({ infillPct })} />
+            )}
           </Field>
         )}
         {tech !== 'SLS' && (
@@ -118,22 +129,44 @@ export function LineEditor({ lr }: { lr: LineResult }) {
         </div>
         {e && a ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <Stat label="Print time" value={formatHours(e.timeHours)} sub={e.partsPerBuild > 1 && tech !== 'FDM' ? `shared by ${e.partsPerBuild} per build` : undefined} />
-            <Stat label="Material" value={`${e.materialGrams.toFixed(1)} g`} sub={tech === 'FDM' ? `${e.filamentMeters.toFixed(2)} m filament` : `${e.materialCm3.toFixed(1)} cm³`} />
+            <Stat
+              label="Print time"
+              value={formatHours(e.timeHours)}
+              sub={e.partsPerBuild > 1 && tech !== 'FDM' ? `shared by ${e.partsPerBuild} per build` : undefined}
+            />
+            <Stat
+              label="Material"
+              value={`${e.materialGrams.toFixed(1)} g`}
+              sub={tech === 'FDM' ? `${e.filamentMeters.toFixed(2)} m filament` : `${e.materialCm3.toFixed(1)} cm³`}
+            />
             <Stat label="Layers" value={e.layers.toLocaleString()} />
             <Stat label="Part volume" value={`${(a.volume / 1000).toFixed(2)} cm³`} />
             <Stat label="Surface area" value={`${(a.surfaceArea / 100).toFixed(1)} cm²`} />
             <Stat label="Size (mm)" value={`${a.bbox.size.x.toFixed(1)} x ${a.bbox.size.y.toFixed(1)} x ${a.bbox.size.z.toFixed(1)}`} />
             <Stat label="Overhang area" value={`${(a.overhangArea / 100).toFixed(1)} cm²`} />
-            <Stat label="Support envelope" value={`${(a.supportVolume / 1000).toFixed(1)} cm³`} sub={lr.quality && tech !== 'SLS' ? `${lr.quality.supportDensityPct}% density` : undefined} />
-            <Stat label="Unit price" value={lr.cost ? money(lr.cost.unitPrice) : '-'} sub={lr.cost && lr.cost.discountPct > 0 ? `${lr.cost.discountPct}% qty discount` : undefined} />
+            <Stat
+              label="Support envelope"
+              value={`${(a.supportVolume / 1000).toFixed(1)} cm³`}
+              sub={lr.quality && tech !== 'SLS' ? `${lr.quality.supportDensityPct}% density` : undefined}
+            />
+            <Stat
+              label="Unit price"
+              value={lr.cost ? money(lr.cost.unitPrice) : '-'}
+              sub={lr.cost && lr.cost.discountPct > 0 ? `${lr.cost.discountPct}% qty discount` : undefined}
+            />
           </div>
         ) : (
           <p className="text-sm text-slate-500">{rt?.status === 'error' ? rt.error : 'Analyzing model...'}</p>
         )}
         {isTauri() && tech === 'FDM' && a && (
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" icon="bolt" onClick={() => slice(l.id)} disabled={lr.machine?.slicerKind === 'none'} title={lr.machine?.slicerKind === 'none' ? 'Configure a slicer CLI on this machine' : undefined}>
+            <Button
+              size="sm"
+              icon="bolt"
+              onClick={() => slice(l.id)}
+              disabled={lr.machine?.slicerKind === 'none'}
+              title={lr.machine?.slicerKind === 'none' ? 'Configure a slicer CLI on this machine' : undefined}
+            >
               Exact numbers from slicer
             </Button>
             {l.slicer && (
@@ -159,7 +192,12 @@ export function LineEditor({ lr }: { lr: LineResult }) {
           <div className="grid grid-cols-2 gap-3">
             <Field label="File units" hint={model.detectedUnit ? `Declared by file: ${model.detectedUnit}` : 'STL/OBJ have no units'}>
               {(id) => (
-                <Select id={id} value={model.sourceUnit} onChange={(u) => setUnit(model.id, u)} options={(['mm', 'cm', 'in'] as LengthUnit[]).map((u) => ({ value: u, label: UNIT_LABEL[u] }))} />
+                <Select
+                  id={id}
+                  value={model.sourceUnit}
+                  onChange={(u) => setUnit(model.id, u)}
+                  options={(['mm', 'cm', 'in'] as LengthUnit[]).map((u) => ({ value: u, label: UNIT_LABEL[u] }))}
+                />
               )}
             </Field>
             <Stat label="Triangles" value={a ? a.triangleCount.toLocaleString() : '-'} sub={TECH_LABEL[tech]} />

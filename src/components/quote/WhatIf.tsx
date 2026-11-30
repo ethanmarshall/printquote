@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApp } from '../../store/app';
 import { useMoney, useProfiles } from '../../hooks/useQuote';
@@ -31,19 +31,27 @@ export function WhatIf({ lr }: { lr: LineResult }) {
     materialId: lr.line.materialId,
     qty: lr.line.quantity,
   });
+  // The parent keys this component by line id, so state resets when another part is selected.
   const [w, setW] = useState(init);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => setW(init()), [lr.line.id]);
 
   const sim = useMemo(
-    () => computeLine({ ...lr.line, infillPct: tech === 'FDM' ? w.infill : lr.line.infillPct, layerHeight: w.layer, materialId: w.materialId, quantity: w.qty, slicer: null }, settings, profiles),
+    () =>
+      computeLine(
+        { ...lr.line, infillPct: tech === 'FDM' ? w.infill : lr.line.infillPct, layerHeight: w.layer, materialId: w.materialId, quantity: w.qty, slicer: null },
+        settings,
+        profiles,
+      ),
     [lr.line, w, settings, profiles, tech],
   );
 
   const curve = useMemo(() => {
     const qs = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200];
     return qs.map((q) => {
-      const r = computeLine({ ...lr.line, infillPct: tech === 'FDM' ? w.infill : lr.line.infillPct, layerHeight: w.layer, materialId: w.materialId, quantity: q, slicer: null }, settings, profiles);
+      const r = computeLine(
+        { ...lr.line, infillPct: tech === 'FDM' ? w.infill : lr.line.infillPct, layerHeight: w.layer, materialId: w.materialId, quantity: q, slicer: null },
+        settings,
+        profiles,
+      );
       return { qty: q, unit: r.cost ? Math.round(r.cost.unitPrice * 100) / 100 : 0 };
     });
   }, [lr.line, w.infill, w.layer, w.materialId, settings, profiles, tech]);
@@ -58,21 +66,48 @@ export function WhatIf({ lr }: { lr: LineResult }) {
     <div className="space-y-4">
       {tech === 'FDM' && (
         <Field label={`Infill: ${w.infill}%`}>
-          {(id) => <input id={id} type="range" min={0} max={100} step={5} value={w.infill} onChange={(e) => setW({ ...w, infill: +e.target.value })} className="w-full accent-brand-600" />}
+          {(id) => (
+            <input
+              id={id}
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={w.infill}
+              onChange={(e) => setW({ ...w, infill: +e.target.value })}
+              className="w-full accent-brand-600"
+            />
+          )}
         </Field>
       )}
       <Field label={`Layer height: ${w.layer.toFixed(3)} mm`}>
         {(id) => (
-          <input id={id} type="range" min={minLayer} max={maxLayer} step={tech === 'SLA' ? 0.005 : 0.01} value={w.layer} onChange={(e) => setW({ ...w, layer: +e.target.value })} className="w-full accent-brand-600" />
+          <input
+            id={id}
+            type="range"
+            min={minLayer}
+            max={maxLayer}
+            step={tech === 'SLA' ? 0.005 : 0.01}
+            value={w.layer}
+            onChange={(e) => setW({ ...w, layer: +e.target.value })}
+            className="w-full accent-brand-600"
+          />
         )}
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Material">
           {(id) => (
-            <Select id={id} value={w.materialId} onChange={(materialId) => setW({ ...w, materialId })} options={profiles.materials.filter((m) => m.technology === tech).map((m) => ({ value: m.id, label: m.name }))} />
+            <Select
+              id={id}
+              value={w.materialId}
+              onChange={(materialId) => setW({ ...w, materialId })}
+              options={profiles.materials.filter((m) => m.technology === tech).map((m) => ({ value: m.id, label: m.name }))}
+            />
           )}
         </Field>
-        <Field label="Quantity">{(id) => <NumberInput id={id} value={w.qty} min={1} step={1} onChange={(qty) => setW({ ...w, qty: Math.max(1, Math.round(qty)) })} />}</Field>
+        <Field label="Quantity">
+          {(id) => <NumberInput id={id} value={w.qty} min={1} step={1} onChange={(qty) => setW({ ...w, qty: Math.max(1, Math.round(qty)) })} />}
+        </Field>
       </div>
 
       <table className="w-full text-sm">
@@ -126,7 +161,9 @@ export function WhatIf({ lr }: { lr: LineResult }) {
         <Button
           variant="primary"
           icon="check"
-          onClick={() => update(lr.line.id, { infillPct: tech === 'FDM' ? w.infill : lr.line.infillPct, layerHeight: w.layer, materialId: w.materialId, quantity: w.qty })}
+          onClick={() =>
+            update(lr.line.id, { infillPct: tech === 'FDM' ? w.infill : lr.line.infillPct, layerHeight: w.layer, materialId: w.materialId, quantity: w.qty })
+          }
         >
           Apply to part
         </Button>
