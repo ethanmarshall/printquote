@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: core APIs and the file picker for choosing a slicer executable.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open"]
+}
