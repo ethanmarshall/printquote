@@ -31,6 +31,7 @@ const PATHS: Record<string, string> = {
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h12',
   info: 'M12 16v-4m0-4h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  back: 'M15 18l-6-6 6-6',
 };
 
 export function Icon({ name, className = 'h-4 w-4', title }: { name: keyof typeof PATHS | string; className?: string; title?: string }) {

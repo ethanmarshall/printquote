@@ -48,6 +48,10 @@ function PwaUpdater() {
   return null;
 }
 
+// When PrintQuote is served inside another site (EncloSURE), a link back to it in the header.
+const HOME_URL = (import.meta.env.VITE_HOME_URL as string | undefined) ?? '';
+const HOME_LABEL = (import.meta.env.VITE_HOME_LABEL as string | undefined) || 'Home';
+
 const NAV: { id: View; label: string; icon: string }[] = [
   { id: 'quote', label: 'Quote', icon: 'cube' },
   { id: 'history', label: 'Quotes', icon: 'list' },
@@ -113,6 +117,17 @@ export default function App() {
         Skip to content
       </a>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-3 backdrop-blur sm:px-4 dark:border-slate-800 dark:bg-slate-950/90">
+        {HOME_URL && (
+          <a
+            href={HOME_URL}
+            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            title={`Back to ${HOME_LABEL}`}
+          >
+            <Icon name="back" />
+            {HOME_LABEL}
+          </a>
+        )}
+        {HOME_URL && <span className="h-6 w-px bg-slate-200 dark:bg-slate-800" aria-hidden />}
         <div className="flex items-center gap-2 font-bold">
           {company.logoDataUrl ? (
             <img src={company.logoDataUrl} alt="" className="h-7 max-w-[80px] object-contain" />

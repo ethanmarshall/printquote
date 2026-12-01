@@ -5,7 +5,7 @@ A 3D print pricing and quoting tool that runs entirely on the client. One codeba
 1. **Web app**: static site, installable PWA, works offline (including STEP import).
 2. **Desktop app**: Tauri 2 wrapper for macOS (.dmg) and Windows (.msi and .exe installer), with a native save dialog and a bridge to PrusaSlicer, OrcaSlicer or Bambu Studio on that computer.
 
-It is also served by [EncloSURE](https://github.com/ethanmarshall/encloSURE) at `/quote/`, where every FDM part is sliced on the server with PrusaSlicer (see "Real slicer numbers").
+It is also served by [EncloSURE](https://github.com/ethanmarshall/encloSURE) at `/quote/`, where every FDM part is sliced on the server with PrusaSlicer (see "Real slicer numbers"). Built with `VITE_HOME_URL` (and `VITE_HOME_LABEL`), the header gets a link back to the site that hosts it.
 
 No backend. Quotes, profiles and models live in IndexedDB on the device. Google Drive is optional.
 
