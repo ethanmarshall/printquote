@@ -3,7 +3,9 @@
 A 3D print pricing and quoting tool that runs entirely on the client. One codebase ships as:
 
 1. **Web app**: static site, installable PWA, works offline (including STEP import).
-2. **Desktop app**: Tauri 2 wrapper for macOS (.dmg) and Windows (.msi and .exe installer), with a native save dialog and an optional PrusaSlicer/OrcaSlicer bridge for exact print times.
+2. **Desktop app**: Tauri 2 wrapper for macOS (.dmg) and Windows (.msi and .exe installer), with a native save dialog and a bridge to PrusaSlicer, OrcaSlicer or Bambu Studio on that computer.
+
+It is also served by [EncloSURE](https://github.com/ethanmarshall/encloSURE) at `/quote/`, where every FDM part is sliced on the server with PrusaSlicer (see "Real slicer numbers").
 
 No backend. Quotes, profiles and models live in IndexedDB on the device. Google Drive is optional.
 
@@ -76,7 +78,7 @@ Then drop any file from `samples/` onto the page.
 **Print estimate** (labeled as an estimate everywhere; see "Estimation model and its limits")
 
 - FDM, resin and SLS models with per-machine time and material calibration factors.
-- Desktop only: per FDM machine, point to a PrusaSlicer or OrcaSlicer CLI to get exact time and grams from the G-code, with automatic fallback to the estimate.
+- Real slicer numbers for every FDM part, automatically: from a slicing server (web, for example EncloSURE) or from PrusaSlicer, OrcaSlicer or Bambu Studio on this computer (desktop). The estimate shows first and is replaced when the slicer answers; if slicing fails the estimate stays.
 
 **Viewer**
 
@@ -202,14 +204,22 @@ Build each installer on its own OS (or use the included GitHub Actions workflow 
 What the desktop shell adds (in `src-tauri/src`):
 
 - `save_file`: native "Save as" dialog for PDF/CSV/JSON/backup. The path comes from the dialog, not from web content.
-- `slicer_estimate`: writes the oriented part as STL to a temp folder, runs the slicer CLI with a 10 minute timeout, parses `estimated printing time` and `filament used [g]`/`[mm]` (PrusaSlicer) or `total estimated time`/`total filament weight` (OrcaSlicer) from the G-code, and deletes the temp folder. Only executables whose file name contains "prusa", "orca" or "slicer" are allowed. Rust unit tests cover the G-code parsing (`cargo test --manifest-path src-tauri/Cargo.toml`).
+- `slicer_estimate`: writes the oriented part as STL to a temp folder, runs the slicer command line with a 10 minute timeout, reads time and filament from the G-code (or from the G-code inside the sliced 3MF that Bambu Studio and OrcaSlicer write), and deletes the temp folder. Only programs whose file name contains "prusa", "orca", "bambu" or "slicer" run, and the extra options the app passes are checked against a strict pattern. Rust tests cover G-code parsing, 3MF reading, a stand-in slicer program end to end, and (opt-in) a real PrusaSlicer: `PQ_PRUSASLICER=/usr/bin/prusa-slicer cargo test --manifest-path src-tauri/Cargo.toml -- --include-ignored`.
 
-Slicer setup per machine (Settings, Machines, FDM machine):
+## Real slicer numbers
 
-- PrusaSlicer: executable path (macOS: `/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer`, Windows: `prusa-slicer-console.exe`) and a config `.ini` exported via File, Export, Export Config.
-- OrcaSlicer: executable path and `machine.json;process.json;filament.json` exported from Orca.
+Every FDM part can be sliced by a real slicer automatically. PrintQuote shows its estimate at once, slices in the background (one part at a time), and swaps in the slicer's print time and filament when it answers. Grams are recomputed from the filament length with the line's material density, so changing material does not need a re-slice. Changing orientation, units, machine, quality, layer height, infill or supports re-slices the part; reopening a quote does not, because each result is stored with the inputs it came from. If slicing fails, the part keeps the estimate and the Part panel shows why, with a Re-slice button.
 
-The slicer result uses the slicer's own settings, so line overrides (infill, layer height) should match the config you point it at. Changing orientation, material, quality or overrides clears the slicer result.
+Two places can do the slicing; per machine you can turn automatic slicing off (Settings, Machines, Slicer).
+
+**Slicing server (web).** Settings, Integrations, Slicing server: an endpoint that takes a binary STL and answers with time and filament. [EncloSURE](https://github.com/ethanmarshall/encloSURE) provides one at `/api/slice` (PrusaSlicer, headless, with speed profiles for printers such as the Bambu Lab H3C) and serves PrintQuote at `/quote/`, so it works from any browser with nothing installed. Each machine can pick the server's printer profile (the H3C template uses `bambu-h3c`); otherwise the server uses PrusaSlicer's default speeds with the machine's bed size. The request is `POST {endpoint}?printer=&bed=WxD&height=&material=&layer=&infill=&supports=0|1&perimeters=` with the STL as the body; `GET {endpoint}/info` lists the printers and materials. Parts are sliced in a temporary folder and not kept. A server on another origin needs CORS; EncloSURE serves both from one origin, so it does not.
+
+**Slicer on this computer (desktop app).** Settings, Machines, Slicer: choose PrusaSlicer, OrcaSlicer or Bambu Studio and its program. The line's layer height, infill and supports are passed as command-line overrides (`--layer-height=…` style for PrusaSlicer, `--layer_height …` style for OrcaSlicer and Bambu Studio). If the slicer rejects them, PrintQuote slices again with the profile's own settings and marks the result "profile settings".
+
+- PrusaSlicer: program (macOS `/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer`, Windows `prusa-slicer-console.exe`) and optionally a config `.ini` from File, Export, Export Config. Tested here against PrusaSlicer's command line.
+- Bambu Studio and OrcaSlicer: program, and the printer, process and filament presets as `machine.json;process.json;filament.json`. These must be complete presets: the ones shipped inside the apps "inherit" from others and the command line will not resolve that. EncloSURE's print folder script (`slice_with_bambu_studio.py`) shows one way to flatten them. These two were tested with a stand-in program only (no real Bambu Studio or OrcaSlicer ran in the build environment), so check the first slice against the app.
+
+How close is the estimate? On a Bambu Lab H3C profile, PrusaSlicer's numbers (via EncloSURE) against PrintQuote's estimate for the sample parts: tee 44 min vs 23 min, 20 mm cube 11 min vs 6 min, sphere 19 min vs 12 min. Small parts spend much of their time on minimum layer times and slowdowns the estimate does not model, so with no slicer available, raise the machine's time factor (about 1.7 for parts like these).
 
 ## Google Drive setup
 

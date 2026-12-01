@@ -8,7 +8,18 @@ import { toBinaryStl } from '../lib/geometry/parsers/stl';
 import { geometry } from '../workers/client';
 import { computeQuote } from '../lib/pricing/quote';
 import { renderThumbnail } from '../lib/thumbnail';
-import { runSlicer } from '../lib/platform';
+import { isTauri, runSlicer } from '../lib/platform';
+import {
+  effectiveSettings,
+  overrideArgs,
+  serverInfo as fetchServerInfo,
+  serverMaterial,
+  sliceBackend,
+  sliceKey,
+  sliceOnServer,
+  type ServerInfo,
+  type SliceBackend,
+} from '../lib/slicer';
 
 export type View = 'quote' | 'history' | 'settings';
 export type ProfileKind = 'machines' | 'materials' | 'qualities';
@@ -21,6 +32,12 @@ export interface ModelRuntime {
   oriented?: Float32Array;
   overhang?: Uint8Array;
   token: number;
+}
+
+export interface SliceStatus {
+  status: 'queued' | 'running' | 'error';
+  backend: SliceBackend;
+  error?: string;
 }
 
 export interface Toast {
@@ -49,6 +66,8 @@ interface State {
   view: View;
   settingsTab: string;
   toasts: Toast[];
+  slicing: Record<string, SliceStatus>; // by line id; absent = idle
+  serverInfo: { url: string; info: ServerInfo | null; error?: string } | null;
 }
 
 interface Actions {
@@ -82,7 +101,11 @@ interface Actions {
   autoOrient(modelId: string, buildVolume: { x: number; y: number; z: number } | null): Promise<void>;
   setModelUnit(modelId: string, unit: LengthUnit): void;
   fixNormals(modelId: string): void;
-  sliceLine(lineId: string): Promise<void>;
+  /** Queue a slicer run for a line. Manual runs re-slice even when the stored result is current. */
+  sliceLine(lineId: string, opts?: { manual?: boolean }): void;
+  /** Queue every line that has a slicer available and no current result. */
+  autoSliceAll(): void;
+  loadServerInfo(force?: boolean): Promise<ServerInfo | null>;
 }
 
 export type AppStore = State & Actions;
@@ -130,6 +153,10 @@ function pickCompatible<T extends { id: string; technology: Technology; name?: s
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let initPromise: Promise<void> | null = null;
+// Slicer runs are heavy, so they go one at a time through this queue.
+const sliceQueue = new Map<string, boolean>(); // line id -> manual
+let sliceBusy = false;
+const sliceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useApp = create<AppStore>((set, get) => {
   const setRuntime = (modelId: string, patch: Partial<ModelRuntime>) =>
@@ -186,6 +213,100 @@ export const useApp = create<AppStore>((set, get) => {
     await get().analyzeModel(modelId);
   };
 
+  const setSliceStatus = (lineId: string, st: SliceStatus | null) =>
+    set((s) => {
+      const { [lineId]: _old, ...rest } = s.slicing;
+      return { slicing: st ? { ...rest, [lineId]: st } : rest };
+    });
+
+  const pumpSlices = async () => {
+    if (sliceBusy) return;
+    sliceBusy = true;
+    try {
+      while (sliceQueue.size) {
+        const [lineId, manual] = sliceQueue.entries().next().value as [string, boolean];
+        sliceQueue.delete(lineId);
+        await runSlice(lineId, manual);
+      }
+    } finally {
+      sliceBusy = false;
+    }
+  };
+
+  /** Inputs of a slice for a line as things stand now, or null when it cannot be sliced yet. */
+  const sliceJob = (lineId: string) => {
+    const { quote, machines, materials, qualities, models, runtime, settings } = get();
+    const line = quote.lines.find((l) => l.id === lineId);
+    if (!line) return null;
+    const machine = machines.find((m) => m.id === line.machineId);
+    const quality = qualities.find((q) => q.id === line.qualityId);
+    const material = materials.find((m) => m.id === line.materialId) ?? null;
+    const model = models[line.modelId];
+    const rt = runtime[line.modelId];
+    const backend = sliceBackend(machine, settings, isTauri());
+    if (!machine || !quality || !model || !backend || rt?.status !== 'ready' || !rt.oriented) return null;
+    const s = effectiveSettings(line, quality);
+    const key = sliceKey(backend, model, machine, s, settings.slicerService.url);
+    return { line, machine, material, quality, backend, s, key, oriented: rt.oriented, url: settings.slicerService.url };
+  };
+
+  const runSlice = async (lineId: string, manual: boolean) => {
+    const job = sliceJob(lineId);
+    if (!job) {
+      setSliceStatus(lineId, null); // not ready yet: analysis finishing will queue it again
+      return;
+    }
+    const { line, machine, material, quality, backend, s, key, oriented, url } = job;
+    if (!manual && line.slicer?.key === key) {
+      setSliceStatus(lineId, null);
+      return;
+    }
+    setSliceStatus(lineId, { status: 'running', backend });
+    try {
+      const stl = toBinaryStl(oriented);
+      let result: { timeHours: number; materialGrams: number; filamentMm?: number; profileOnly?: boolean };
+      if (backend === 'desktop') {
+        const kind = machine.slicerKind as Exclude<typeof machine.slicerKind, 'none'>;
+        const args = overrideArgs(kind, s);
+        let r;
+        let profileOnly = false;
+        try {
+          r = await runSlicer(kind, machine.slicerPath, machine.slicerConfigPath, stl, args);
+        } catch (e) {
+          // An older slicer may not know an override option: retry with the profile's own settings.
+          if (!args.length) throw e;
+          r = await runSlicer(kind, machine.slicerPath, machine.slicerConfigPath, stl, []);
+          profileOnly = true;
+        }
+        result = { timeHours: r.timeHours, materialGrams: r.materialGrams, filamentMm: r.filamentMm || undefined, profileOnly };
+      } else {
+        const info = await get().loadServerInfo();
+        if (!info?.slicer) throw new Error('The slicing server has no slicer installed.');
+        const printer = machine.serverPrinter && info.printers.some((p) => p.id === machine.serverPrinter) ? machine.serverPrinter : '';
+        const r = await sliceOnServer(url, stl, {
+          ...s,
+          printer,
+          bed: [machine.buildVolume.x, machine.buildVolume.y],
+          height: machine.buildVolume.z,
+          perimeters: quality.perimeters,
+          material: serverMaterial(material, info.materials),
+        });
+        result = { timeHours: r.hours, materialGrams: r.grams ?? 0, filamentMm: r.filament_m ? r.filament_m * 1000 : undefined };
+      }
+      // Drop the result if the part changed while it was slicing; the change queued a new run.
+      if (sliceJob(lineId)?.key !== key) return;
+      get().updateLine(lineId, { slicer: { ...result, key, backend } });
+      setSliceStatus(lineId, null);
+      if (manual) get().toast({ kind: 'success', text: 'Slicer numbers applied.' });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setSliceStatus(lineId, { status: 'error', backend, error: msg });
+      if (manual) get().toast({ kind: 'error', text: `Slicer failed, using the estimate. ${msg}` }, 9000);
+    } finally {
+      if (get().slicing[lineId]?.status === 'running') setSliceStatus(lineId, null);
+    }
+  };
+
   return {
     ready: false,
     settings: defaultSettings(),
@@ -200,6 +321,8 @@ export const useApp = create<AppStore>((set, get) => {
     view: 'quote',
     settingsTab: 'company',
     toasts: [],
+    slicing: {},
+    serverInfo: null,
 
     init() {
       // Idempotent: React StrictMode runs effects twice in development, and a second run must not
@@ -235,14 +358,37 @@ export const useApp = create<AppStore>((set, get) => {
       set({ settings: next });
       await db.settings.put(next);
       if (patch.overhangAngle !== undefined && patch.overhangAngle !== prev.overhangAngle) get().reanalyzeAll();
+      if (patch.slicerService && JSON.stringify(patch.slicerService) !== JSON.stringify(prev.slicerService)) {
+        set({ serverInfo: null });
+        // Results from the old server no longer apply.
+        for (const l of get().quote.lines) if (l.slicer?.backend === 'server') get().updateLine(l.id, { slicer: null });
+        get().autoSliceAll();
+      }
     },
 
     async upsertProfile(kind, item) {
       const list = get()[kind] as { id: string }[];
       const exists = list.some((x) => x.id === item.id);
       const nextList = exists ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
+      const before = list.find((x) => x.id === item.id) as MachineProfile | undefined;
       set({ [kind]: nextList } as Partial<State>);
       await (db[kind] as unknown as { put(x: unknown): Promise<unknown> }).put(item);
+      if (kind === 'machines' && before) {
+        const m = item as MachineProfile;
+        const fields: (keyof MachineProfile)[] = [
+          'slicerKind',
+          'slicerPath',
+          'slicerConfigPath',
+          'slicerAuto',
+          'serverPrinter',
+          'buildVolume',
+          'filamentDiameter',
+        ];
+        if (fields.some((f) => JSON.stringify(before[f]) !== JSON.stringify(m[f]))) {
+          for (const l of get().quote.lines) if (l.machineId === m.id && l.slicer) get().updateLine(l.id, { slicer: null });
+          get().autoSliceAll();
+        }
+      }
     },
 
     async deleteProfile(kind, id) {
@@ -410,12 +556,24 @@ export const useApp = create<AppStore>((set, get) => {
               if (oldQ?.technology !== tech) next.layerHeight = null;
             }
           }
-          const slicerKeys: (keyof QuoteLine)[] = ['machineId', 'materialId', 'qualityId', 'infillPct', 'layerHeight', 'supports'];
+          // Material is not here: grams are recomputed from the slicer's filament length.
+          const slicerKeys: (keyof QuoteLine)[] = ['machineId', 'qualityId', 'infillPct', 'layerHeight', 'supports'];
           if (!('slicer' in patch) && slicerKeys.some((k) => k in patch && patch[k] !== l[k])) next.slicer = null;
           if ('quantity' in patch) next.quantity = Math.max(1, Math.round(Number(patch.quantity) || 1));
           return next;
         }),
       }));
+      // Settings that change the slice re-slice it shortly after the user stops editing.
+      if (!('slicer' in patch) && get().quote.lines.find((l) => l.id === id)?.slicer === null) {
+        clearTimeout(sliceTimers.get(id));
+        sliceTimers.set(
+          id,
+          setTimeout(() => {
+            sliceTimers.delete(id);
+            get().sliceLine(id);
+          }, 700),
+        );
+      }
     },
 
     removeLine(id) {
@@ -471,6 +629,7 @@ export const useApp = create<AppStore>((set, get) => {
         if (lines.length) {
           set((s) => ({ quote: { ...s.quote, lines: s.quote.lines.map((l) => (l.modelId === modelId ? { ...l, analysis: res.analysis } : l)) } }));
           schedulePersist();
+          for (const l of lines) get().sliceLine(l.id);
         }
         const thumb = renderThumbnail(res.positions);
         if (thumb && get().models[modelId]) await saveModel({ ...get().models[modelId], thumbnail: thumb });
@@ -533,23 +692,42 @@ export const useApp = create<AppStore>((set, get) => {
       void saveModel({ ...m, positions: flipWinding(m.positions.slice()) }).then(() => get().analyzeModel(modelId));
     },
 
-    async sliceLine(lineId) {
-      const line = get().quote.lines.find((l) => l.id === lineId);
-      if (!line) return;
-      const machine = get().machines.find((m) => m.id === line.machineId);
-      const oriented = get().runtime[line.modelId]?.oriented;
-      if (!machine || machine.slicerKind === 'none' || !machine.slicerPath) {
-        get().toast({ kind: 'error', text: 'Set a slicer CLI path on this machine first (Settings, Machines).' });
+    sliceLine(lineId, opts = {}) {
+      const { quote, machines, settings } = get();
+      const line = quote.lines.find((l) => l.id === lineId);
+      const backend = line
+        ? sliceBackend(
+            machines.find((m) => m.id === line.machineId),
+            settings,
+            isTauri(),
+          )
+        : null;
+      if (!line || !backend) {
+        if (opts.manual)
+          get().toast({ kind: 'error', text: 'No slicer for this machine. Set a slicer command line (desktop) or a slicing server in Settings.' });
         return;
       }
-      if (!oriented) return;
+      sliceQueue.set(lineId, (sliceQueue.get(lineId) ?? false) || !!opts.manual);
+      setSliceStatus(lineId, { status: 'queued', backend });
+      void pumpSlices();
+    },
+
+    autoSliceAll() {
+      for (const l of get().quote.lines) if (!l.slicer) get().sliceLine(l.id);
+    },
+
+    async loadServerInfo(force = false) {
+      const url = get().settings.slicerService.url.trim();
+      const cached = get().serverInfo;
+      if (!url) return null;
+      if (!force && cached?.url === url && cached.info) return cached.info;
       try {
-        get().toast({ kind: 'info', text: 'Slicing with ' + (machine.slicerKind === 'prusaslicer' ? 'PrusaSlicer' : 'OrcaSlicer') + '...' }, 2500);
-        const r = await runSlicer(machine.slicerKind, machine.slicerPath, machine.slicerConfigPath, toBinaryStl(oriented));
-        get().updateLine(lineId, { slicer: { timeHours: r.timeHours, materialGrams: r.materialGrams } });
-        get().toast({ kind: 'success', text: 'Slicer numbers applied.' });
+        const info = await fetchServerInfo(url);
+        set({ serverInfo: { url, info } });
+        return info;
       } catch (e) {
-        get().toast({ kind: 'error', text: `Slicer failed, using the estimate instead. ${e instanceof Error ? e.message : String(e)}` }, 9000);
+        set({ serverInfo: { url, info: null, error: e instanceof Error ? e.message : String(e) } });
+        throw e;
       }
     },
   };

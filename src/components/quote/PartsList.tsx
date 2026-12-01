@@ -11,6 +11,7 @@ export function PartsList() {
   const runtime = useApp((s) => s.runtime);
   const selected = useApp((s) => s.selectedLineId);
   const select = useApp((s) => s.selectLine);
+  const slicing = useApp((s) => s.slicing);
   const update = useApp((s) => s.updateLine);
   const remove = useApp((s) => s.removeLine);
   const duplicate = useApp((s) => s.duplicateLine);
@@ -58,7 +59,13 @@ export function PartsList() {
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                     {lr.material && <span>{lr.material.name}</span>}
                     {lr.estimate && <span>{formatHours(lr.estimate.timeHours)}/part</span>}
-                    {lr.estimate?.source === 'slicer' && <Badge tone="blue">slicer</Badge>}
+                    {slicing[l.id]?.status === 'running' || slicing[l.id]?.status === 'queued' ? (
+                      <Badge tone="slate">slicing...</Badge>
+                    ) : slicing[l.id]?.status === 'error' ? (
+                      <Badge tone="amber">slicer failed</Badge>
+                    ) : (
+                      lr.estimate?.source === 'slicer' && <Badge tone="blue">sliced</Badge>
+                    )}
                     {issues > 0 && (
                       <Badge tone="amber">
                         {issues} issue{issues > 1 ? 's' : ''}

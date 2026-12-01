@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useApp, type ProfileKind } from '../../store/app';
 import { useMoney } from '../../hooks/useQuote';
-import type { InfillPattern, MachineProfile, MaterialProfile, QualityPreset, Technology } from '../../types';
+import type { InfillPattern, MachineProfile, MaterialProfile, QualityPreset, SlicerKind, Technology } from '../../types';
 import { MACHINE_TEMPLATES, MATERIAL_TEMPLATES, QUALITY_TEMPLATES, TECH_LABEL, uid } from '../../lib/defaults';
 import { machineHourlyRate, materialPricePerGram } from '../../lib/pricing/engine';
 import { INFILL_PATTERNS } from '../../lib/geometry/estimate';
 import { confirmAction, isTauri, pickExecutable } from '../../lib/platform';
+import { SLICER_LABEL, sliceBackend } from '../../lib/slicer';
 import { Badge, Button, Field, NumberInput, Select, TextInput, Toggle } from '../common/ui';
 import { cx } from '../common/cx';
 
@@ -243,76 +244,109 @@ export function MachinesEditor() {
               </Grid>
             </Group>
           )}
-          {m.technology === 'FDM' && (
-            <Group
-              title="Slicer CLI (desktop app)"
-              note={
-                isTauri()
-                  ? 'Point to PrusaSlicer or OrcaSlicer to replace the estimate with exact time and filament. Falls back to the estimate if it fails.'
-                  : 'Available in the desktop app. In the browser the estimate is always used.'
-              }
-            >
-              <Grid>
-                <Field label="Slicer">
-                  {(id) => (
-                    <Select
-                      id={id}
-                      value={m.slicerKind}
-                      onChange={(slicerKind) => set({ slicerKind })}
-                      options={[
-                        { value: 'none', label: 'None (estimate)' },
-                        { value: 'prusaslicer', label: 'PrusaSlicer' },
-                        { value: 'orcaslicer', label: 'OrcaSlicer' },
-                      ]}
-                    />
-                  )}
-                </Field>
-              </Grid>
-              {m.slicerKind !== 'none' && (
-                <div className="grid gap-3 md:grid-cols-2">
-                  <Field label="Executable path">
-                    {(id) => (
-                      <div className="flex gap-2">
-                        <TextInput
-                          id={id}
-                          value={m.slicerPath}
-                          onChange={(slicerPath) => set({ slicerPath })}
-                          placeholder={
-                            m.slicerKind === 'prusaslicer'
-                              ? '/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer'
-                              : 'C:\\Program Files\\OrcaSlicer\\orca-slicer.exe'
-                          }
-                        />
-                        {isTauri() && (
-                          <Button
-                            onClick={async () => {
-                              const p = await pickExecutable();
-                              if (p) set({ slicerPath: p });
-                            }}
-                          >
-                            Browse
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </Field>
-                  <Field
-                    label="Config file"
-                    hint={
-                      m.slicerKind === 'prusaslicer'
-                        ? 'Exported config .ini (File, Export Config)'
-                        : 'Semicolon-separated: machine.json;process.json;filament.json'
-                    }
-                  >
-                    {(id) => <TextInput id={id} value={m.slicerConfigPath} onChange={(slicerConfigPath) => set({ slicerConfigPath })} />}
-                  </Field>
-                </div>
-              )}
-            </Group>
-          )}
+          {m.technology === 'FDM' && <SlicerGroup m={m} set={set} />}
         </>
       )}
     />
+  );
+}
+
+const PATH_HINT: Record<Exclude<SlicerKind, 'none'>, string> = {
+  prusaslicer: '/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer  or  C:\\Program Files\\Prusa3D\\PrusaSlicer\\prusa-slicer-console.exe',
+  orcaslicer: '/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer  or  C:\\Program Files\\OrcaSlicer\\orca-slicer.exe',
+  bambustudio: '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio  or  C:\\Program Files\\Bambu Studio\\bambu-studio.exe',
+};
+
+function SlicerGroup({ m, set }: { m: MachineProfile; set: (patch: Partial<MachineProfile>) => void }) {
+  const service = useApp((s) => s.settings.slicerService);
+  const serverInfo = useApp((s) => s.serverInfo);
+  const loadServerInfo = useApp((s) => s.loadServerInfo);
+  const desktop = isTauri();
+  const backend = sliceBackend(m, { slicerService: service }, desktop);
+  useEffect(() => {
+    if (service.enabled && service.url) loadServerInfo().catch(() => undefined);
+  }, [service.enabled, service.url, loadServerInfo]);
+  const printers = serverInfo?.info?.printers ?? [];
+  return (
+    <Group
+      title="Slicer"
+      note={
+        backend === 'desktop'
+          ? `Every part on this machine is sliced with ${SLICER_LABEL[m.slicerKind]} on this computer. The estimate shows until it finishes.`
+          : backend === 'server'
+            ? 'Every part on this machine is sliced on the slicing server (PrusaSlicer). The estimate shows until it finishes.'
+            : 'Parts use the estimate. Set up a slicing server (Settings, Integrations) or, in the desktop app, a slicer on this computer.'
+      }
+    >
+      <Toggle checked={m.slicerAuto !== false} onChange={(slicerAuto) => set({ slicerAuto })} label="Slice every part automatically" />
+      {service.enabled && (
+        <Grid>
+          <Field label="Server printer profile" hint="Speeds and bed the server slices with">
+            {(id) => (
+              <Select
+                id={id}
+                value={printers.some((p) => p.id === m.serverPrinter) ? (m.serverPrinter ?? '') : ''}
+                onChange={(serverPrinter) => set({ serverPrinter })}
+                options={[
+                  { value: '', label: `Generic (${m.buildVolume.x} x ${m.buildVolume.y} bed)` },
+                  ...printers.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+            )}
+          </Field>
+        </Grid>
+      )}
+      {desktop && (
+        <>
+          <Grid>
+            <Field label="Slicer on this computer">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={m.slicerKind}
+                  onChange={(slicerKind) => set({ slicerKind })}
+                  options={(Object.keys(SLICER_LABEL) as SlicerKind[]).map((k) => ({ value: k, label: SLICER_LABEL[k] }))}
+                />
+              )}
+            </Field>
+          </Grid>
+          {m.slicerKind !== 'none' && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Program">
+                {(id) => (
+                  <div className="flex gap-2">
+                    <TextInput
+                      id={id}
+                      value={m.slicerPath}
+                      onChange={(slicerPath) => set({ slicerPath })}
+                      placeholder={PATH_HINT[m.slicerKind as Exclude<SlicerKind, 'none'>]}
+                    />
+                    <Button
+                      onClick={async () => {
+                        const p = await pickExecutable();
+                        if (p) set({ slicerPath: p });
+                      }}
+                    >
+                      Browse
+                    </Button>
+                  </div>
+                )}
+              </Field>
+              <Field
+                label={m.slicerKind === 'prusaslicer' ? 'Config file (.ini)' : 'Preset files'}
+                hint={
+                  m.slicerKind === 'prusaslicer'
+                    ? 'From PrusaSlicer: File, Export, Export Config. Leave empty for its defaults.'
+                    : 'Full (not "inherits") preset files, semicolon-separated: machine.json;process.json;filament.json'
+                }
+              >
+                {(id) => <TextInput id={id} value={m.slicerConfigPath} onChange={(slicerConfigPath) => set({ slicerConfigPath })} />}
+              </Field>
+            </div>
+          )}
+        </>
+      )}
+    </Group>
   );
 }
 

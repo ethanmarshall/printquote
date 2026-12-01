@@ -1,5 +1,6 @@
 // Small platform layer: the same UI runs in a browser tab, as an installed PWA, and inside
 // the Tauri desktop shell. Only file saving and the slicer bridge differ.
+import type { SlicerKind } from '../../types';
 
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -32,15 +33,25 @@ export interface SlicerResult {
   filamentMm: number;
 }
 
-/** Desktop only: run PrusaSlicer/OrcaSlicer CLI on an STL and read time and filament from the G-code. */
-export async function runSlicer(kind: 'prusaslicer' | 'orcaslicer', slicerPath: string, configPath: string, stl: Uint8Array): Promise<SlicerResult> {
-  if (!isTauri()) throw new Error('The slicer bridge is only available in the desktop app.');
+/**
+ * Desktop only: run a slicer command line (PrusaSlicer, OrcaSlicer or Bambu Studio) on an STL and
+ * read time and filament from what it writes. `args` are extra options such as layer height.
+ */
+export async function runSlicer(
+  kind: Exclude<SlicerKind, 'none'>,
+  slicerPath: string,
+  configPath: string,
+  stl: Uint8Array,
+  args: string[] = [],
+): Promise<SlicerResult> {
+  if (!isTauri()) throw new Error('The slicer command line is only available in the desktop app.');
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<SlicerResult>('slicer_estimate', stl, {
     headers: {
       'x-slicer-kind': kind,
       'x-slicer-path': encodeURIComponent(slicerPath),
       'x-config-path': encodeURIComponent(configPath),
+      'x-slicer-args': encodeURIComponent(args.join('\n')),
     },
   });
 }

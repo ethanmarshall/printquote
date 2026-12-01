@@ -50,14 +50,20 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
     }
 }
 
-/// Runs PrusaSlicer or OrcaSlicer on an STL and returns time and filament from the G-code.
+/// Runs PrusaSlicer, OrcaSlicer or Bambu Studio on an STL and returns time and filament from the G-code.
 #[tauri::command]
 async fn slicer_estimate(request: Request<'_>) -> Result<slicer::SlicerResult, String> {
     let stl = body(&request)?;
     let kind = header(&request, "x-slicer-kind")?;
     let exe = header(&request, "x-slicer-path")?;
     let config = header(&request, "x-config-path").unwrap_or_default();
-    tauri::async_runtime::spawn_blocking(move || slicer::run(&kind, &exe, &config, &stl))
+    let extra: Vec<String> = header(&request, "x-slicer-args")
+        .unwrap_or_default()
+        .split('\n')
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || slicer::run(&kind, &exe, &config, &stl, &extra))
         .await
         .map_err(|e| e.to_string())?
 }

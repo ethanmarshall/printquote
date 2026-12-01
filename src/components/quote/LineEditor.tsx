@@ -4,6 +4,7 @@ import type { LineResult } from '../../lib/pricing/quote';
 import type { LengthUnit } from '../../types';
 import { formatHours } from '../../lib/geometry/estimate';
 import { isTauri } from '../../lib/platform';
+import { SLICER_LABEL, sliceBackend } from '../../lib/slicer';
 import { TECH_LABEL } from '../../lib/defaults';
 import { Badge, Button, Field, NumberInput, Select, Stat, TextArea, TextInput } from '../common/ui';
 import { Icon } from '../common/Icon';
@@ -18,6 +19,10 @@ export function LineEditor({ lr }: { lr: LineResult }) {
   const setUnit = useApp((s) => s.setModelUnit);
   const fixNormals = useApp((s) => s.fixNormals);
   const slice = useApp((s) => s.sliceLine);
+  const sliceSt = useApp((s) => s.slicing[l.id]);
+  const service = useApp((s) => s.settings.slicerService);
+  const backend = sliceBackend(lr.machine, { slicerService: service }, isTauri());
+  const slicerName = backend === 'server' ? 'PrusaSlicer on the server' : lr.machine ? SLICER_LABEL[lr.machine.slicerKind] : 'the slicer';
   const { machines, materials, qualities } = useProfiles();
   const money = useMoney();
   const tech = lr.machine?.technology ?? 'FDM';
@@ -158,26 +163,32 @@ export function LineEditor({ lr }: { lr: LineResult }) {
         ) : (
           <p className="text-sm text-slate-500">{rt?.status === 'error' ? rt.error : 'Analyzing model...'}</p>
         )}
-        {isTauri() && tech === 'FDM' && a && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              icon="bolt"
-              onClick={() => slice(l.id)}
-              disabled={lr.machine?.slicerKind === 'none'}
-              title={lr.machine?.slicerKind === 'none' ? 'Configure a slicer CLI on this machine' : undefined}
-            >
-              Exact numbers from slicer
+        {backend && a && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            {sliceSt?.status === 'queued' || sliceSt?.status === 'running' ? (
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300" aria-live="polite">
+                <Icon name="refresh" className="h-3.5 w-3.5 animate-spin" />
+                {sliceSt.status === 'queued' ? 'Waiting for the slicer...' : `Slicing with ${slicerName}...`}
+              </span>
+            ) : sliceSt?.status === 'error' ? (
+              <span className="text-amber-700 dark:text-amber-300" title={sliceSt.error}>
+                Slicer failed, showing the estimate: {sliceSt.error?.slice(0, 140)}
+              </span>
+            ) : l.slicer ? (
+              <span className="text-slate-600 dark:text-slate-300">
+                Time and filament from {l.slicer.backend === 'server' ? 'PrusaSlicer on the server' : slicerName}
+                {l.slicer.profileOnly ? " (its profile settings: it did not accept this line's layer height, infill or supports)" : ''}.
+              </span>
+            ) : null}
+            <Button size="sm" variant="ghost" icon="refresh" onClick={() => slice(l.id, { manual: true })} disabled={sliceSt?.status === 'running'}>
+              Re-slice
             </Button>
-            {l.slicer && (
-              <Button size="sm" variant="ghost" onClick={() => set({ slicer: null })}>
-                Use estimate
-              </Button>
-            )}
           </div>
         )}
         <p className="mt-2 text-[11px] text-slate-500">
-          Print time and material are estimated with a simplified slicing model. Tune each machine's calibration factors against your slicer for best results.
+          {e?.source === 'slicer'
+            ? 'Print time and filament come from a real slicer run; the other figures come from the mesh analysis.'
+            : "Print time and material are estimated with a simplified slicing model. Tune each machine's calibration factors against your slicer for best results."}
         </p>
       </div>
 

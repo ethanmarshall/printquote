@@ -6,7 +6,7 @@ import { db, pruneOrphanModels } from '../../lib/db';
 import { makeBackup, parseBackup } from '../../lib/export/data';
 import { confirmAction, isTauri, saveFile } from '../../lib/platform';
 import { currentAuth, driveAvailable, driveConfigured, getAccessToken, onAuthChange, signOut, uploadFile } from '../../lib/drive/google';
-import { Button, Field, NumberInput, Select, Toggle } from '../common/ui';
+import { Button, Field, NumberInput, Select, TextInput, Toggle } from '../common/ui';
 import { cx } from '../common/cx';
 import { Icon } from '../common/Icon';
 import { MachinesEditor, MaterialsEditor, QualitiesEditor } from './ProfileEditors';
@@ -166,6 +166,51 @@ function DataPanel() {
   );
 }
 
+function SlicingServerCard() {
+  const settings = useApp((s) => s.settings);
+  const update = useApp((s) => s.updateSettings);
+  const info = useApp((s) => s.serverInfo);
+  const load = useApp((s) => s.loadServerInfo);
+  const [busy, setBusy] = useState(false);
+  const svc = settings.slicerService;
+  const set = (patch: Partial<typeof svc>) => void update({ slicerService: { ...svc, ...patch } });
+  const test = async () => {
+    setBusy(true);
+    try {
+      await load(true);
+    } catch {
+      /* shown below */
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Slicing server"
+      note="Sends each FDM part (as an STL) to a server that slices it with PrusaSlicer and returns print time and filament. EncloSURE provides one at /api/slice. Parts are not stored on the server."
+    >
+      <Toggle checked={svc.enabled} onChange={(enabled) => set({ enabled })} label="Slice parts on the server" />
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Slice endpoint" hint="Relative to this page or a full URL, for example /api/slice" className="min-w-[260px] flex-1">
+          {(id) => <TextInput id={id} value={svc.url} onChange={(url) => set({ url })} placeholder="/api/slice" />}
+        </Field>
+        <Button onClick={test} disabled={!svc.url || busy}>
+          {busy ? 'Checking...' : 'Test'}
+        </Button>
+      </div>
+      {info?.url === svc.url.trim() &&
+        (info.info ? (
+          <p className="text-sm">
+            {info.info.slicer ? 'Connected. The server has PrusaSlicer.' : 'Connected, but the server has no slicer installed.'} Printer profiles:{' '}
+            {info.info.printers.map((p) => p.name).join(', ') || 'none'}.
+          </p>
+        ) : (
+          <p className="text-sm text-red-700 dark:text-red-400">{info.error}</p>
+        ))}
+    </Card>
+  );
+}
+
 function IntegrationsPanel() {
   const [auth, setAuth] = useState(currentAuth());
   const toast = useApp((s) => s.toast);
@@ -214,14 +259,15 @@ function IntegrationsPanel() {
           </Button>
         )}
       </Card>
+      <SlicingServerCard />
       <Card
-        title="Desktop slicer"
-        note="In the desktop app, each FDM machine can point to a PrusaSlicer or OrcaSlicer executable (Settings, Machines). The Part panel then offers exact numbers from the slicer and falls back to the estimate if slicing fails."
+        title="Slicer on this computer (desktop app)"
+        note="In the desktop app, each FDM machine can point to PrusaSlicer, OrcaSlicer or Bambu Studio (Settings, Machines). Every part is then sliced on this computer, and the estimate is used if slicing fails."
       >
         <p className="text-sm">
           {isTauri()
-            ? 'You are running the desktop app. Configure the slicer per machine.'
-            : 'You are running the web app; the slicer bridge is not available here.'}
+            ? 'You are running the desktop app. Set the slicer per machine.'
+            : 'You are running the web app, so the slicing server is the way to get real slicer numbers here.'}
         </p>
       </Card>
     </div>

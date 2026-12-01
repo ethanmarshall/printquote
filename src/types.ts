@@ -4,6 +4,7 @@
 export type Technology = 'FDM' | 'SLA' | 'SLS';
 export type LengthUnit = 'mm' | 'cm' | 'in';
 export type PricingMode = 'markup' | 'margin';
+export type SlicerKind = 'none' | 'prusaslicer' | 'orcaslicer' | 'bambustudio';
 export type InfillPattern = 'lines' | 'grid' | 'triangles' | 'cubic' | 'gyroid' | 'honeycomb' | 'lightning';
 
 export interface Vec3 {
@@ -51,7 +52,9 @@ export interface MachineProfile {
   packingDensityPct: number;
   coolDownHours: number;
   // Desktop: optional slicer CLI for exact numbers
-  slicerKind: 'none' | 'prusaslicer' | 'orcaslicer';
+  slicerKind: SlicerKind;
+  slicerAuto?: boolean; // slice every part automatically (default true when a slicer is available)
+  serverPrinter?: string; // printer profile id on the slicing server ('' = generic, using this build volume)
   slicerPath: string;
   slicerConfigPath: string;
 }
@@ -137,7 +140,8 @@ export interface AppSettings {
   validityDays: number;
   defaultTerms: string;
   theme: 'system' | 'light' | 'dark';
-  seedVersion: number; // which built-in profile set this install has received (see SEED_VERSION)
+  seedVersion: number;
+  slicerService: { enabled: boolean; url: string }; // optional slicing server (EncloSURE's /api/slice) // which built-in profile set this install has received (see SEED_VERSION)
 }
 
 /** Geometry measurements derived from a mesh in its current orientation, in mm. */
@@ -213,7 +217,14 @@ export interface QuoteLine {
   extraCost: number; // inserts, hardware, paint, per part
   notes: string;
   analysis: MeshAnalysis | null;
-  slicer: { timeHours: number; materialGrams: number } | null;
+  slicer: {
+    timeHours: number;
+    materialGrams: number;
+    filamentMm?: number; // filament length; grams are recomputed from it for the chosen material
+    key?: string; // inputs the result was produced from (see lib/slicer)
+    backend?: 'desktop' | 'server';
+    profileOnly?: boolean; // slicer rejected the per-line overrides; numbers use its profile settings
+  } | null;
 }
 
 export interface Customer {

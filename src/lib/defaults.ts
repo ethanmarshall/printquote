@@ -34,6 +34,7 @@ const baseMachine: Omit<MachineProfile, 'id' | 'name' | 'technology' | 'buildVol
   packingDensityPct: 12,
   coolDownHours: 6,
   slicerKind: 'none',
+  slicerAuto: true,
   slicerPath: '',
   slicerConfigPath: '',
 };
@@ -57,6 +58,7 @@ export const MACHINE_TEMPLATES: Omit<MachineProfile, 'id'>[] = [
     ...baseMachine,
     name: DEFAULT_MACHINE_NAME,
     technology: 'FDM',
+    serverPrinter: 'bambu-h3c',
     buildVolume: { x: 330, y: 320, z: 325 },
     powerW: 240,
     purchasePrice: 2499,
@@ -337,6 +339,8 @@ export function defaultSettings(): AppSettings {
     defaultTerms: DEFAULT_TERMS,
     theme: 'system',
     seedVersion: SEED_VERSION,
+    // Set at build time when PrintQuote is served by EncloSURE, which slices with PrusaSlicer.
+    slicerService: { enabled: !!import.meta.env.VITE_SLICE_API, url: (import.meta.env.VITE_SLICE_API as string | undefined) ?? '' },
   };
 }
 

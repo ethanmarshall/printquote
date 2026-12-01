@@ -2,6 +2,7 @@
 import type { AppSettings, MachineProfile, MaterialProfile, PrintEstimate, QualityPreset, Quote, QuoteLine } from '../../types';
 import { estimatePrint } from '../geometry/estimate';
 import { priceLine, priceQuote, type LineCost, type QuoteTotals } from './engine';
+import { gramsFromFilament } from '../slicer';
 
 export interface Profiles {
   machines: MachineProfile[];
@@ -57,14 +58,17 @@ export function computeLine(line: QuoteLine, settings: AppSettings, p: Profiles)
     line.quantity,
   );
   if (line.slicer && machine.technology === 'FDM') {
-    const grams = line.slicer.materialGrams;
+    const sl = line.slicer;
+    // Prefer filament length: the slicer may assume a different density than this material.
+    const grams = sl.filamentMm ? gramsFromFilament(sl.filamentMm, machine.filamentDiameter, material.density) : sl.materialGrams;
+    const cm3 = grams / material.density;
     estimate = {
       ...estimate,
       source: 'slicer',
-      timeHours: line.slicer.timeHours,
+      timeHours: sl.timeHours,
       materialGrams: grams,
-      materialCm3: grams / material.density,
-      filamentMeters: ((grams / material.density) * 1000) / (Math.PI * (machine.filamentDiameter / 2) ** 2) / 1000,
+      materialCm3: cm3,
+      filamentMeters: sl.filamentMm ? sl.filamentMm / 1000 : (cm3 * 1000) / (Math.PI * (machine.filamentDiameter / 2) ** 2) / 1000,
     };
   }
   const cost = priceLine(
