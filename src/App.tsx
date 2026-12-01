@@ -40,7 +40,14 @@ function PwaUpdater() {
     updateServiceWorker,
   } = useRegisterSW({ immediate: !isTauri() });
   useEffect(() => {
-    if (needRefresh) toast({ kind: 'info', text: 'A new version is available.', action: { label: 'Reload', run: () => void updateServiceWorker(true) } }, 0);
+    if (!needRefresh) return;
+    // Inside a host site, people expect a page load to show the latest version, so an update
+    // found while the page is still starting applies right away. Later ones still ask first.
+    if (HOME_URL && performance.now() < AUTO_UPDATE_WINDOW_MS) {
+      void updateServiceWorker(true);
+      return;
+    }
+    toast({ kind: 'info', text: 'A new version is available.', action: { label: 'Reload', run: () => void updateServiceWorker(true) } }, 0);
   }, [needRefresh, toast, updateServiceWorker]);
   useEffect(() => {
     if (offlineReady) toast({ kind: 'success', text: 'Ready to work offline.' });
@@ -51,6 +58,8 @@ function PwaUpdater() {
 // When PrintQuote is served inside another site (EncloSURE), a link back to it in the header.
 const HOME_URL = (import.meta.env.VITE_HOME_URL as string | undefined) ?? '';
 const HOME_LABEL = (import.meta.env.VITE_HOME_LABEL as string | undefined) || 'Home';
+// How long after page load a found update is applied without asking (host-site builds only).
+const AUTO_UPDATE_WINDOW_MS = 20_000;
 
 const NAV: { id: View; label: string; icon: string }[] = [
   { id: 'quote', label: 'Quote', icon: 'cube' },
