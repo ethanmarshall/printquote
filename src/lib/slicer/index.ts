@@ -116,7 +116,8 @@ const resolveUrl = (url: string) => new URL(url, typeof location !== 'undefined'
 async function readError(res: Response): Promise<string> {
   try {
     const j = await res.json();
-    return typeof j.detail === 'string' ? j.detail : JSON.stringify(j);
+    // FastAPI's default {detail}, or EncloSURE's {ok: false, error}
+    return typeof j.detail === 'string' ? j.detail : typeof j.error === 'string' ? j.error : JSON.stringify(j);
   } catch {
     return `${res.status} ${res.statusText}`;
   }
