@@ -13,6 +13,9 @@ export default defineConfig({
   server: { port: 5173, strictPort: true },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   worker: { format: 'es' },
+  // These are only imported from the geometry worker, so Vite would otherwise discover them on
+  // the first import and force a full page reload in the middle of it.
+  optimizeDeps: { include: ['fflate', 'occt-import-js'] },
   build: {
     target: 'es2022',
     sourcemap: false,

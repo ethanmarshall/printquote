@@ -330,7 +330,10 @@ export const useApp = create<AppStore>((set, get) => {
         clearTimeout(persistTimer);
         persistTimer = null;
       }
-      const { quote, quotePersisted, settings, machines, materials, qualities } = get();
+      const { quote: live, quotePersisted, settings, machines, materials, qualities, models } = get();
+      // Lines whose file is still being parsed have no stored mesh yet. Leave them out, so a
+      // reload in the middle of an import never restores a part without its model.
+      const quote = { ...live, lines: live.lines.filter((l) => models[l.modelId]) };
       if (!quotePersisted && quote.lines.length === 0 && !quote.customer.name && !quote.notes) return;
       const total = computeQuote(quote, settings, { machines, materials, qualities }).totals.total;
       const saved = { ...quote, updatedAt: Date.now(), totalSnapshot: total, currency: settings.pricing.currency };

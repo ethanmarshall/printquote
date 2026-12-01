@@ -92,6 +92,7 @@ Then drop any file from `samples/` onto the page.
 - Markup on cost or target gross margin, minimum order charge, rush multiplier, tax/VAT (optionally on shipping), currency and number format.
 - Quantity tiers with automatic discounts.
 - Presets for FDM, resin and SLS machines, materials, and Draft/Standard/Fine quality per technology. All editable.
+- The default printer is the **Bambu Lab H3C** (330 x 320 x 325 mm, 240 W average while printing PLA, $2,499 with AMS 3H, 40 mm³/s max flow). Print acceleration is set to 12,000 mm/s² rather than the advertised 25,000 maximum, since the estimator applies it to every move. Tool changes and prime towers for multi-material prints are not modeled; add them through the material waste factor or the machine's time calibration. Existing installs get the H3C added and set as default once on upgrade; delete it in Settings if you don't want it and it stays gone.
 
 **Quotes**
 

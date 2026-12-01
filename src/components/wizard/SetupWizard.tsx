@@ -21,7 +21,11 @@ export function SetupWizard() {
   const [pricing, setPricing] = useState(settings.pricing);
   const initialMachine = machines.find((m) => m.id === settings.defaultMachineId) ?? machines[0];
   const [machine, setMachine] = useState<MachineProfile>(initialMachine);
-  const [material, setMaterial] = useState<MaterialProfile>(materials.find((m) => m.technology === initialMachine?.technology) ?? materials[0]);
+  const [material, setMaterial] = useState<MaterialProfile>(
+    materials.find((m) => m.id === settings.defaultMaterialId && m.technology === initialMachine?.technology) ??
+      materials.find((m) => m.technology === initialMachine?.technology) ??
+      materials[0],
+  );
   const money = (v: number) => formatMoney(v, pricing.currency, pricing.locale);
   const compatible = materials.filter((m) => m.technology === machine?.technology);
 
@@ -99,7 +103,11 @@ export function SetupWizard() {
                 type="button"
                 onClick={() => {
                   setMachine(m);
-                  setMaterial(materials.find((x) => x.technology === m.technology) ?? material);
+                  setMaterial(
+                    materials.find((x) => x.id === settings.defaultMaterialId && x.technology === m.technology) ??
+                      materials.find((x) => x.technology === m.technology) ??
+                      material,
+                  );
                 }}
                 className={cx(
                   'rounded-lg border p-3 text-left text-sm transition',

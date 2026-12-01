@@ -38,8 +38,41 @@ const baseMachine: Omit<MachineProfile, 'id' | 'name' | 'technology' | 'buildVol
   slicerConfigPath: '',
 };
 
-/** Machine templates offered in the setup wizard and the "add machine" menu. */
+/** Name of the built-in default printer. */
+export const DEFAULT_MACHINE_NAME = 'Bambu Lab H3C';
+
+/**
+ * Bump when built-in profiles change in a way existing installs should receive.
+ * 1: original set. 2: Bambu Lab H3C added and made the default printer.
+ */
+export const SEED_VERSION = 2;
+
+/** Machine templates offered in the setup wizard and the "add machine" menu. The first is the default. */
 export const MACHINE_TEMPLATES: Omit<MachineProfile, 'id'>[] = [
+  {
+    // Bambu Lab H3C (launched Nov 3, 2026): 330 x 320 x 325 mm, 40 mm³/s max flow, 25,000 mm/s²
+    // max acceleration, about 240 W steady state printing PLA, $2,499 US with AMS 3H.
+    // Acceleration is set to a typical print value, not the advertised maximum, because the
+    // estimator uses it for every move.
+    ...baseMachine,
+    name: DEFAULT_MACHINE_NAME,
+    technology: 'FDM',
+    buildVolume: { x: 330, y: 320, z: 325 },
+    powerW: 240,
+    purchasePrice: 2499,
+    lifespanYears: 3,
+    maintenancePerYear: 250,
+    utilizationPct: 40,
+    consumablesPerHour: 0.12,
+    perimeterSpeed: 200,
+    infillSpeed: 300,
+    supportSpeed: 200,
+    travelSpeed: 1000,
+    acceleration: 12000,
+    maxVolumetricFlow: 40,
+    travelOverheadPct: 12,
+    layerChangeSec: 0.8,
+  },
   {
     ...baseMachine,
     name: 'CoreXY FDM (256 mm, fast)',
@@ -303,6 +336,7 @@ export function defaultSettings(): AppSettings {
     validityDays: 30,
     defaultTerms: DEFAULT_TERMS,
     theme: 'system',
+    seedVersion: SEED_VERSION,
   };
 }
 

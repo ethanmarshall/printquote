@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { AppSettings, MachineProfile, MaterialProfile, QualityPreset, Quote, StoredModel, Technology } from '../types';
-import { defaultSettings, MACHINE_TEMPLATES, MATERIAL_TEMPLATES, seedProfiles } from './defaults';
+import { DEFAULT_MACHINE_NAME, defaultSettings, MACHINE_TEMPLATES, MATERIAL_TEMPLATES, SEED_VERSION, seedProfiles, uid } from './defaults';
 
 export class PrintQuoteDB extends Dexie {
   settings!: Table<AppSettings, string>;
@@ -37,6 +37,8 @@ export function sortProfiles<T extends { technology: Technology }>(list: T[], ke
 export async function loadAll(database: PrintQuoteDB = db) {
   return database.transaction('rw', [database.settings, database.machines, database.materials, database.qualities], async () => {
     let settings: AppSettings | undefined = await database.settings.get('app');
+    // Installs from before seedVersion existed are version 1; fresh installs get the current set.
+    const storedSeedVersion = settings ? (settings.seedVersion ?? 1) : SEED_VERSION;
     let machines = await database.machines.toArray();
     let materials = await database.materials.toArray();
     let qualities = await database.qualities.toArray();
@@ -57,13 +59,27 @@ export async function loadAll(database: PrintQuoteDB = db) {
       await database.materials.bulkPut(materials);
       await database.qualities.bulkPut(qualities);
     }
+    if (storedSeedVersion < 2) {
+      // Existing install: add the Bambu Lab H3C (unless already there) and make it the default.
+      let h3c = machines.find((m) => m.name === DEFAULT_MACHINE_NAME);
+      if (!h3c) {
+        h3c = { ...MACHINE_TEMPLATES[0], id: uid() };
+        machines = [...machines, h3c];
+        await database.machines.put(h3c);
+      }
+      settings = { ...settings, defaultMachineId: h3c.id };
+    }
+    if (storedSeedVersion < SEED_VERSION || settings.seedVersion !== SEED_VERSION) {
+      settings = { ...settings, seedVersion: SEED_VERSION };
+      await database.settings.put(settings);
+    }
     machines = sortProfiles(machines, (m) => m.name);
     materials = sortProfiles(materials, (m) => m.name);
     qualities = sortProfiles(qualities, (q) => -q.layerHeight); // coarse (Draft) to fine
     // Primary keys are random UUIDs, so never rely on storage order for defaults.
     const current: AppSettings = settings;
     const next = { ...current };
-    const dm = machines.find((m) => m.id === current.defaultMachineId) ?? machines.find((m) => m.name === MACHINE_TEMPLATES[0].name) ?? machines[0];
+    const dm = machines.find((m) => m.id === current.defaultMachineId) ?? machines.find((m) => m.name === DEFAULT_MACHINE_NAME) ?? machines[0];
     next.defaultMachineId = dm?.id ?? '';
     if (dm && !materials.some((m) => m.id === current.defaultMaterialId && m.technology === dm.technology)) {
       const ok = materials.filter((m) => m.technology === dm.technology);

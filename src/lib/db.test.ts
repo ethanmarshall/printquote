@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { loadAll, PrintQuoteDB, pruneOrphanModels } from './db';
-import { MACHINE_TEMPLATES } from './defaults';
+import { DEFAULT_MACHINE_NAME, defaultSettings, MACHINE_TEMPLATES, SEED_VERSION, seedProfiles } from './defaults';
 
 describe('local database', () => {
   it('seeds profiles once, orders them, and picks a deterministic default machine', async () => {
@@ -18,6 +18,45 @@ describe('local database', () => {
     const second = await loadAll(db);
     expect(second.machines).toHaveLength(MACHINE_TEMPLATES.length);
     expect(second.settings.defaultMachineId).toBe(first.settings.defaultMachineId);
+    db.close();
+  });
+
+  it('makes the Bambu Lab H3C the default on fresh installs', async () => {
+    const db = new PrintQuoteDB(`test-${Math.random()}`);
+    const { settings, machines } = await loadAll(db);
+    const dm = machines.find((m) => m.id === settings.defaultMachineId);
+    expect(dm?.name).toBe(DEFAULT_MACHINE_NAME);
+    expect(dm?.buildVolume).toEqual({ x: 330, y: 320, z: 325 });
+    expect(settings.seedVersion).toBe(SEED_VERSION);
+    db.close();
+  });
+
+  it('adds the H3C to an existing install once, and respects a later deletion', async () => {
+    const db = new PrintQuoteDB(`test-${Math.random()}`);
+    // An install from before the H3C existed: no seedVersion, older template set, CoreXY default.
+    const old = seedProfiles();
+    old.machines = old.machines.filter((m) => m.name !== DEFAULT_MACHINE_NAME);
+    const coreXy = old.machines.find((m) => m.name.startsWith('CoreXY'))!;
+    const legacy = { ...defaultSettings(), onboarded: true, defaultMachineId: coreXy.id } as Partial<ReturnType<typeof defaultSettings>>;
+    delete legacy.seedVersion;
+    await db.settings.put(legacy as ReturnType<typeof defaultSettings>);
+    await db.machines.bulkPut(old.machines);
+    await db.materials.bulkPut(old.materials);
+    await db.qualities.bulkPut(old.qualities);
+
+    const migrated = await loadAll(db);
+    const h3c = migrated.machines.find((m) => m.name === DEFAULT_MACHINE_NAME);
+    expect(h3c).toBeDefined();
+    expect(migrated.settings.defaultMachineId).toBe(h3c!.id);
+    expect(migrated.machines).toHaveLength(old.machines.length + 1);
+    expect(migrated.settings.onboarded).toBe(true);
+
+    // The user deletes it and picks another default: it must not come back.
+    await db.machines.delete(h3c!.id);
+    await db.settings.put({ ...migrated.settings, defaultMachineId: coreXy.id });
+    const after = await loadAll(db);
+    expect(after.machines.some((m) => m.name === DEFAULT_MACHINE_NAME)).toBe(false);
+    expect(after.settings.defaultMachineId).toBe(coreXy.id);
     db.close();
   });
 

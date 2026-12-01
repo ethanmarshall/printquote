@@ -137,6 +137,7 @@ export interface AppSettings {
   validityDays: number;
   defaultTerms: string;
   theme: 'system' | 'light' | 'dark';
+  seedVersion: number; // which built-in profile set this install has received (see SEED_VERSION)
 }
 
 /** Geometry measurements derived from a mesh in its current orientation, in mm. */

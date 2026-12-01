@@ -77,9 +77,11 @@ export function make3mf(unit = 'millimeter', transform = '1 0 0 0 1 0 0 0 1 10 0
   return zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength) as ArrayBuffer;
 }
 
-export const fdmMachine = (): MachineProfile => ({ ...MACHINE_TEMPLATES[0], id: 'm1' });
-export const slaMachine = (): MachineProfile => ({ ...MACHINE_TEMPLATES[3], id: 'm2' });
-export const slsMachine = (): MachineProfile => ({ ...MACHINE_TEMPLATES[4], id: 'm3' });
+const template = (name: string) => MACHINE_TEMPLATES.find((m) => m.name.startsWith(name))!;
+// Tests pin specific templates by name so reordering or adding templates never changes them.
+export const fdmMachine = (): MachineProfile => ({ ...template('CoreXY FDM'), id: 'm1' });
+export const slaMachine = (): MachineProfile => ({ ...template('MSLA resin'), id: 'm2' });
+export const slsMachine = (): MachineProfile => ({ ...template('Benchtop SLS'), id: 'm3' });
 export const pla = (): MaterialProfile => ({ ...MATERIAL_TEMPLATES[0], id: 'mat1' });
 export const resin = (): MaterialProfile => ({ ...MATERIAL_TEMPLATES[5], id: 'mat2' });
 export const standardFdm = (): QualityPreset => ({ ...QUALITY_TEMPLATES[1], id: 'q1' });
