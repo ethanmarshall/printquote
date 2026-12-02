@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { handoffId, takeHandoff } from './lib/handoff';
 import { useApp, type View } from './store/app';
 import { Workspace } from './components/quote/Workspace';
 import { SetupWizard } from './components/wizard/SetupWizard';
@@ -77,6 +78,7 @@ export default function App() {
   const updateSettings = useApp((s) => s.updateSettings);
   const company = useApp((s) => s.settings.company);
   const importFiles = useApp((s) => s.importFiles);
+  const toast = useApp((s) => s.toast);
   const persistNow = useApp((s) => s.persistNow);
   const dark = useDarkMode();
 
@@ -100,6 +102,27 @@ export default function App() {
       await importFiles(items);
     });
   }, [ready, importFiles, setView]);
+
+  // Files sent over from the hosting site (EncloSURE's "Price it in Print quote"): #handoff=<id>.
+  useEffect(() => {
+    if (!ready) return;
+    const id = handoffId(window.location.hash);
+    if (!id) return;
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    void (async () => {
+      try {
+        const items = await takeHandoff(id);
+        if (!items.length) {
+          toast({ kind: 'error', text: 'The part sent from the other page had expired or was already added. Send it again.' });
+          return;
+        }
+        setView('quote');
+        await importFiles(items);
+      } catch {
+        toast({ kind: 'error', text: "Couldn't read the part sent from the other page. Send it again, or download it and drop it here." });
+      }
+    })();
+  }, [ready, importFiles, setView, toast]);
 
   useEffect(() => {
     const flush = () => void persistNow();
